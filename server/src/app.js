@@ -10,6 +10,7 @@ const { csrfProtect, csrfTokenRoute } = require('./security/csrf');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const healthRoutes = require('./routes/health');
 const authRoutes = require('./routes/auth');
+const productRoutes = require('./routes/products');
 
 function createApp() {
   const app = express();
@@ -68,6 +69,7 @@ function createApp() {
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);
+  app.use('/api/products', productRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
