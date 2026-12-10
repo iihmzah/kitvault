@@ -92,6 +92,15 @@ describe('config', () => {
     expect(loadConfig).toThrow(/SESSION_SECRET/);
   });
 
+  test('global rate limit defaults to the spec value 300 and can be raised by env', () => {
+    delete process.env.GLOBAL_RATE_LIMIT;
+    expect(loadConfig().globalRateLimit).toBe(300);
+    process.env.GLOBAL_RATE_LIMIT = '5000';
+    expect(loadConfig().globalRateLimit).toBe(5000);
+    process.env.GLOBAL_RATE_LIMIT = '-1';
+    expect(loadConfig).toThrow(/GLOBAL_RATE_LIMIT/);
+  });
+
   test('config refuses to run tests against the main database', () => {
     process.env.DB_NAME_TEST = process.env.DB_NAME;
     expect(loadConfig).toThrow(/DB_NAME_TEST/);

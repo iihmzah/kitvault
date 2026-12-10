@@ -449,6 +449,23 @@ describe('lockout and rate limiting', () => {
     const [limited] = await logs('RATE_LIMITED');
     expect(limited.details.limiter).toBe('login');
   });
+
+  test('successful logins do not use up the limit (a user may log in and out repeatedly)', async () => {
+    const mail = email('regular');
+    await createUser({ email: mail, password: GOOD_PW });
+    for (let i = 0; i < 7; i += 1) await status(login(srv.agent(), mail, GOOD_PW), 200);
+  });
+
+  test('failures still count after successes: 5 failures -> the next attempt is 429', async () => {
+    const mail = email('mixed');
+    await createUser({ email: mail, password: GOOD_PW });
+    await status(login(srv.agent(), mail, GOOD_PW), 200);
+    for (let i = 0; i < 4; i += 1) await status(login(srv.agent(), mail, 'Wrong#Password99'), 401);
+    // 5th failure locks the account (423 is not a success either) ...
+    await login(srv.agent(), mail, 'Wrong#Password99');
+    // ... and the 6th attempt is stopped by the rate limiter before it reaches the password check.
+    expect((await login(srv.agent(), mail, GOOD_PW)).status).toBe(429);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -180,17 +180,18 @@ describe('requireAuth / requireRole', () => {
 });
 
 describe('rate limiters', () => {
-  function limitedApp(limiter) {
+  function limitedApp(limiter, status = 200) {
     const app = express();
     app.use(express.json());
-    app.post('/x', limiter, (req, res) => res.json({ ok: true }));
+    app.post('/x', limiter, (req, res) => res.status(status).json({ ok: status < 400 }));
     return app;
   }
 
-  test('login: 5 attempts per IP+email per 15 min, then 429 and RATE_LIMITED log', async () => {
-    const app = limitedApp(loginLimiter);
+  test('login: 5 FAILED attempts per IP+email per 15 min, then 429 and RATE_LIMITED log', async () => {
+    // The stand-in handler answers 401 like a wrong password (successful logins are not counted).
+    const app = limitedApp(loginLimiter, 401);
     for (let i = 0; i < 5; i += 1) {
-      await supertest(app).post('/x').send({ email: 'victim@x.test' }).expect(200);
+      await supertest(app).post('/x').send({ email: 'victim@x.test' }).expect(401);
     }
     const res = await supertest(app).post('/x').send({ email: 'victim@x.test' });
     expect(res.status).toBe(429);
@@ -199,8 +200,8 @@ describe('rate limiters', () => {
     const row = await lastLog('RATE_LIMITED');
     expect(row.severity).toBe('warning');
     expect(JSON.parse(row.details).limiter).toBe('login');
-    // Key includes the email (case-insensitive): another account from the same IP is not blocked...
-    await supertest(app).post('/x').send({ email: 'other@x.test' }).expect(200);
+    // Key includes the email (case-insensitive): another account from the same IP is not blocked (its attempt reaches the handler)...
+    await supertest(app).post('/x').send({ email: 'other@x.test' }).expect(401);
     // ...but changing case does not get around the limit.
     await supertest(app).post('/x').send({ email: 'VICTIM@x.test' }).expect(429);
   });

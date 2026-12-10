@@ -59,6 +59,9 @@ const config = Object.freeze({
   env,
   httpsPort: intOr('HTTPS_PORT', 8443),
   httpPort: intOr('HTTP_PORT', 8080),
+  // Spec §7.7: 300 API requests / 15 min / IP. Overridable for load or e2e test runs only;
+  // leave unset in normal use.
+  globalRateLimit: intOr('GLOBAL_RATE_LIMIT', 300),
   appUrl: process.env.APP_URL || 'https://localhost:8443',
   db: Object.freeze({
     host: process.env.DB_HOST || 'localhost',
