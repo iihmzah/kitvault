@@ -37,6 +37,8 @@ export default defineConfig({
         HTTPS_PORT: String(API_PORT),
         HTTP_PORT: '9080',
         APP_URL: BASE_URL,
+        // The whole e2e run comes from one IP and makes far more than 300 API calls.
+        GLOBAL_RATE_LIMIT: '5000',
       },
     },
     {

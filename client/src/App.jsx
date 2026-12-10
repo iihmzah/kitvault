@@ -17,6 +17,14 @@ import OrderConfirmation from './pages/OrderConfirmation.jsx';
 import Orders from './pages/Orders.jsx';
 import OrderDetail from './pages/OrderDetail.jsx';
 import Profile from './pages/Profile.jsx';
+import AdminRoute from './components/AdminRoute.jsx';
+import AdminLayout from './pages/admin/AdminLayout.jsx';
+import Dashboard from './pages/admin/Dashboard.jsx';
+import AdminProducts from './pages/admin/Products.jsx';
+import ProductForm from './pages/admin/ProductForm.jsx';
+import Users from './pages/admin/Users.jsx';
+import SecurityLogs from './pages/admin/SecurityLogs.jsx';
+import Outbox from './pages/admin/Outbox.jsx';
 
 export default function App() {
   return (
@@ -38,6 +46,17 @@ export default function App() {
                 <Route path="orders/:orderNumber" element={<OrderDetail />} />
                 <Route path="orders/:orderNumber/confirmation" element={<OrderConfirmation />} />
                 <Route path="profile" element={<Profile />} />
+              </Route>
+              <Route element={<AdminRoute />}>
+                <Route path="admin" element={<AdminLayout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="products" element={<AdminProducts />} />
+                  <Route path="products/new" element={<ProductForm />} />
+                  <Route path="products/:id" element={<ProductForm />} />
+                  <Route path="users" element={<Users />} />
+                  <Route path="logs" element={<SecurityLogs />} />
+                  <Route path="outbox" element={<Outbox />} />
+                </Route>
               </Route>
               <Route path="*" element={<NotFound />} />
             </Route>
