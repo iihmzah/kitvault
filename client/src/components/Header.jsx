@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 
@@ -8,7 +8,12 @@ export default function Header() {
   const { count } = useCart();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const location = useLocation();
   const close = () => setOpen(false);
+
+  // Shop links differ only by query string, which NavLink ignores: match it explicitly.
+  const shopLink = (search) => () =>
+    location.pathname === '/shop' && new URLSearchParams(location.search).toString() === new URLSearchParams(search).toString() ? 'active' : '';
 
   async function onLogout() {
     close();
@@ -32,10 +37,10 @@ export default function Header() {
           Menu
         </button>
         <nav id="site-nav" className={`site-nav${open ? ' is-open' : ''}`} aria-label="Main">
-          <NavLink to="/shop" end onClick={close}>Shop all</NavLink>
-          <NavLink to="/shop?era=vintage" onClick={close}>Vintage vault</NavLink>
-          <NavLink to="/shop?sport=football" onClick={close}>Football</NavLink>
-          <NavLink to="/shop?sport=basketball" onClick={close}>Basketball</NavLink>
+          <NavLink to="/shop" className={shopLink('')} onClick={close}>Shop all</NavLink>
+          <NavLink to="/shop?era=vintage" className={shopLink('era=vintage')} onClick={close}>Vintage vault</NavLink>
+          <NavLink to="/shop?sport=football" className={shopLink('sport=football')} onClick={close}>Football</NavLink>
+          <NavLink to="/shop?sport=basketball" className={shopLink('sport=basketball')} onClick={close}>Basketball</NavLink>
           <span className="site-nav__spacer" />
           {user ? (
             <>

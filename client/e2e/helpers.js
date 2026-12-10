@@ -20,3 +20,19 @@ export async function loginViaForm(page, { email, password }) {
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 }
+
+/** Logs in with fetch from inside the page (same path the app uses: proxy, CSRF, cookie). */
+export async function loginViaApi(page, { email, password }) {
+  if (page.url() === 'about:blank') await page.goto('/');
+  const status = await page.evaluate(async (creds) => {
+    const { csrfToken } = await (await fetch('/api/csrf-token', { credentials: 'same-origin' })).json();
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+      body: JSON.stringify(creds),
+    });
+    return res.status;
+  }, { email, password });
+  expect(status).toBe(200);
+}
