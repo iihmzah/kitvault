@@ -18,18 +18,28 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
 
   // Pre-fill delivery details from the saved profile (decrypted by the server for its owner).
+  // Only EMPTY fields are filled, so a late response never overwrites what the user typed.
   useEffect(() => {
+    let live = true;
     http
       .get('/api/profile')
-      .then((p) =>
-        setShipping((s) => ({
-          ...s,
+      .then((p) => {
+        if (!live) return;
+        const saved = {
           fullName: p.fullName || '',
           phone: p.phone || '',
           ...(p.address ? { line1: p.address.line1, city: p.address.city, country: p.address.country, postal: p.address.postal || '' } : {}),
-        }))
-      )
+        };
+        setShipping((s) => {
+          const next = { ...s };
+          for (const [k, v] of Object.entries(saved)) if (!s[k] || (k === 'country' && s[k] === 'Jordan')) next[k] = v || s[k];
+          return next;
+        });
+      })
       .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, []);
 
   if (cart.items.length === 0) {

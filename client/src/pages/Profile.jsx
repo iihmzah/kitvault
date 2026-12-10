@@ -18,7 +18,11 @@ export default function Profile() {
   const [busy, setBusy] = useState('');
 
   useEffect(() => {
+    // Ignore a response that arrives after this effect was cleaned up (StrictMode runs effects
+    // twice in development): a late reply must never overwrite what the user is typing.
+    let live = true;
     http.get('/api/profile').then((p) => {
+      if (!live) return;
       setProfile(p);
       setForm({
         fullName: p.fullName,
@@ -29,6 +33,9 @@ export default function Profile() {
         postal: p.address?.postal || '',
       });
     });
+    return () => {
+      live = false;
+    };
   }, []);
 
   if (!form) return <p className="loading">Loading…</p>;
