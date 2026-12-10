@@ -1,0 +1,20 @@
+node_modules/
+
+# Secrets: real keys live only in .env on each machine, never in git.
+.env
+.env.*
+!.env.example
+
+# Private keys / certificates are generated locally, never committed.
+certs/
+server/tests/.certs/
+
+# Uploaded files are user content; only the generated seed artwork is committed.
+server/uploads/*
+!server/uploads/seed/
+
+client/dist/
+dist/
+coverage/
+.superpowers/
+*.log

@@ -1,0 +1,20 @@
+{
+  "name": "kitvault-server",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "mysql2": "^3.26.6"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "selfsigned": "^5.5.0",
+    "supertest": "^7.3.2"
+  }
+}

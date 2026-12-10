@@ -1,0 +1,14 @@
+{
+  "name": "kitvault",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KitVault - secure jersey e-commerce store (Secure Electronic Commerce course project)",
+  "scripts": {
+    "dev": "npm run dev --prefix server",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server",
+    "db:init": "node server/scripts/db-init.js",
+    "gen:secrets": "node server/scripts/gen-secrets.js"
+  }
+}
