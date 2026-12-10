@@ -4,7 +4,7 @@
 // Every security log event is passed to onEvent(); each rule decides whether the event
 // (plus recent history in security_logs) is suspicious and, if so, flags the account and
 // writes a critical SUSPICIOUS_FLAGGED event that the admin dashboard shows as an alert.
-// Rules 1-2 (logins) are here; payments (rule 3) come in Task 6, admin probing (rule 4) in Task 8.
+// Rules 1-2 (logins) and 3 (payments) are here; admin probing (rule 4) comes in Task 8.
 
 const { pool } = require('../db/pool');
 
@@ -12,6 +12,9 @@ const { pool } = require('../db/pool');
 const WINDOW_MINUTES = 15;
 const FAILED_LOGINS_THRESHOLD = 5;
 const STUFFING_ACCOUNTS_THRESHOLD = 5;
+// Rule 3: declined payments, 10-minute window (spec §7.10).
+const DECLINES_WINDOW_MINUTES = 10;
+const DECLINES_THRESHOLD = 3;
 
 // Only real guessing failures count. A locked, deactivated or unverified account answering
 // a CORRECT password is not brute force, and must not get a legitimate user flagged.
@@ -39,7 +42,7 @@ function serialized(key, fn) {
  * True if this rule already raised an alert for the same target within the window, i.e. we
  * are still in the same burst. Prevents flagging/alerting twice for one attack.
  */
-async function alreadyAlerted(rule, column, value) {
+async function alreadyAlerted(rule, column, value, windowMinutes = WINDOW_MINUTES) {
   // column is one of two fixed names chosen in this file, never user input.
   const [rows] = await pool.execute(
     `SELECT 1 FROM security_logs
@@ -47,7 +50,7 @@ async function alreadyAlerted(rule, column, value) {
         AND JSON_UNQUOTE(JSON_EXTRACT(details, '$.rule')) = ?
         AND created_at >= NOW() - INTERVAL ? MINUTE
       LIMIT 1`,
-    [value, rule, WINDOW_MINUTES]
+    [value, rule, windowMinutes]
   );
   return rows.length > 0;
 }
@@ -121,8 +124,36 @@ async function credentialStuffingRule(evt) {
   });
 }
 
+/**
+ * Rule 3: >= 3 declined payments by one user within 10 min -> flag the account. Many declines
+ * in a row is the pattern of someone "testing" stolen card numbers (card testing).
+ */
+async function paymentDeclinesRule(evt) {
+  if (evt.type !== 'PAYMENT_DECLINED' || !evt.userId) return;
+  await serialized(`payment_declines:${evt.userId}`, async () => {
+    const [[{ declines }]] = await pool.execute(
+      `SELECT COUNT(*) AS declines FROM security_logs
+        WHERE event_type = 'PAYMENT_DECLINED' AND user_id = ?
+          AND created_at >= NOW() - INTERVAL ? MINUTE`,
+      [evt.userId, DECLINES_WINDOW_MINUTES]
+    );
+    if (declines < DECLINES_THRESHOLD) return;
+    // One alert per burst, not one per further decline.
+    if (await alreadyAlerted('payment_declines', 'user_id', evt.userId, DECLINES_WINDOW_MINUTES)) return;
+
+    await flagUsers([evt.userId], `${declines} declined payments within ${DECLINES_WINDOW_MINUTES} minutes`);
+    await logEvent({
+      type: 'SUSPICIOUS_FLAGGED',
+      severity: 'critical',
+      userId: evt.userId,
+      ip: evt.ip,
+      details: { rule: 'payment_declines', declines, windowMinutes: DECLINES_WINDOW_MINUTES },
+    });
+  });
+}
+
 /** @type {Array<(evt: object) => Promise<void>>} */
-const rules = [failedLoginsRule, credentialStuffingRule];
+const rules = [failedLoginsRule, credentialStuffingRule, paymentDeclinesRule];
 
 /**
  * Runs every rule on one event. A broken rule must never stop the others or the request,
