@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Liverpool Home Socks 2026/27">
+<path d="M100 70 L150 70 L150 250 Q150 300 100 300 L70 300 Q50 280 70 262 L100 250 Z" fill="#C8102E" stroke="rgba(0,0,0,0.28)" stroke-width="3"/>
+<rect x="100" y="70" width="50" height="30" fill="#FFFFFF"/>
+<path d="M200 70 L250 70 L250 250 Q250 300 200 300 L170 300 Q150 280 170 262 L200 250 Z" fill="#C8102E" stroke="rgba(0,0,0,0.28)" stroke-width="3"/>
+<rect x="200" y="70" width="50" height="30" fill="#FFFFFF"/><text x="200" y="345" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="2" fill="#FFFFFF">2026/27</text>
+</svg>

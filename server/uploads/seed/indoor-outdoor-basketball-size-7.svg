@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Indoor Outdoor Basketball Size 7">
+<circle cx="200" cy="200" r="130" fill="#E06A1B" stroke="#111111" stroke-width="6"/>
+<path d="M70 200 L330 200 M200 70 L200 330" stroke="#111111" stroke-width="6"/>
+<path d="M110 105 Q160 200 110 295 M290 105 Q240 200 290 295" fill="none" stroke="#111111" stroke-width="6"/>
+</svg>

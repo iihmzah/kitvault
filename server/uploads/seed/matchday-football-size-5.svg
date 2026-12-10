@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Matchday Football Size 5">
+<circle cx="200" cy="200" r="130" fill="#FFFFFF" stroke="rgba(0,0,0,0.28)" stroke-width="4"/>
+<polygon points="200,150 248,185 230,240 170,240 152,185" fill="#111111"/>
+<path d="M200 150 L200 72 M248 185 L320 160 M230 240 L276 300 M170 240 L124 300 M152 185 L80 160" stroke="#111111" stroke-width="6"/>
+</svg>

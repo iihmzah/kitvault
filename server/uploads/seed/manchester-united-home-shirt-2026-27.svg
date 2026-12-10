@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Manchester United Home Shirt 2026/27">
+<defs><clipPath id="shirt"><path d="M140 58 L104 70 L52 104 L76 168 L112 154 L112 344 L288 344 L288 154 L324 168 L348 104 L296 70 L260 58 Q200 100 140 58 Z"/></clipPath></defs>
+<path d="M140 58 L104 70 L52 104 L76 168 L112 154 L112 344 L288 344 L288 154 L324 168 L348 104 L296 70 L260 58 Q200 100 140 58 Z" fill="#DA291C"/>
+<g clip-path="url(#shirt)"></g>
+<path d="M140 58 Q200 100 260 58" fill="none" stroke="#FFFFFF" stroke-width="9"/>
+<path d="M52 104 L76 168" stroke="#FFFFFF" stroke-width="11"/><path d="M348 104 L324 168" stroke="#FFFFFF" stroke-width="11"/>
+<path d="M140 58 L104 70 L52 104 L76 168 L112 154 L112 344 L288 344 L288 154 L324 168 L348 104 L296 70 L260 58 Q200 100 140 58 Z" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="3" stroke-linejoin="round"/>
+<text x="200" y="318" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="2" fill="#FFFFFF">2026/27</text>
+</svg>

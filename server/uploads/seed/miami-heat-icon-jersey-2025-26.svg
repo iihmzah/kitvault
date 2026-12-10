@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Miami Heat Icon Jersey 2025/26">
+<defs><clipPath id="tank"><path d="M146 48 Q200 104 254 48 L278 54 Q282 124 312 154 L312 348 L88 348 L88 154 Q118 124 122 54 Z"/></clipPath></defs>
+<path d="M146 48 Q200 104 254 48 L278 54 Q282 124 312 154 L312 348 L88 348 L88 154 Q118 124 122 54 Z" fill="#98002E"/>
+<g clip-path="url(#tank)"></g>
+<path d="M146 48 Q200 104 254 48" fill="none" stroke="#F9A01B" stroke-width="9"/>
+<path d="M122 54 Q118 124 88 154" fill="none" stroke="#F9A01B" stroke-width="9"/><path d="M278 54 Q282 124 312 154" fill="none" stroke="#F9A01B" stroke-width="9"/>
+<path d="M146 48 Q200 104 254 48 L278 54 Q282 124 312 154 L312 348 L88 348 L88 154 Q118 124 122 54 Z" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="3" stroke-linejoin="round"/>
+<text x="200" y="318" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="2" fill="#F9A01B">2025/26</text>
+</svg>

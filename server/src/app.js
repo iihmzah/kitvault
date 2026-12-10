@@ -2,6 +2,7 @@
 
 // Builds the Express application (no listen: server.js and the tests attach it to HTTPS).
 
+const path = require('path');
 const express = require('express');
 const config = require('./config');
 const helmet = require('helmet');
@@ -60,6 +61,8 @@ function createApp() {
   // Product images (seed artwork + admin uploads). Static files only: express.static never
   // executes anything, helmet's nosniff stops browsers from treating an image as a script,
   // dotfiles are refused, and no directory listings are served.
+  // Seed artwork is committed with the code (server/uploads/seed) and always served from there.
+  app.use('/uploads/seed', express.static(path.join(__dirname, '..', 'uploads', 'seed'), { dotfiles: 'deny', index: false }));
   app.use('/uploads', express.static(config.uploadDir, { dotfiles: 'deny', index: false }));
 
   // Rate limit first, so floods are stopped before we parse bodies or touch the session store.
