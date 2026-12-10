@@ -9,6 +9,7 @@
     "start": "npm start --prefix server",
     "test": "npm test --prefix server",
     "db:init": "node server/scripts/db-init.js",
-    "gen:secrets": "node server/scripts/gen-secrets.js"
+    "gen:secrets": "node server/scripts/gen-secrets.js",
+    "cert": "node server/scripts/make-dev-cert.js"
   }
 }

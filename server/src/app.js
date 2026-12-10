@@ -1,0 +1,75 @@
+'use strict';
+
+// Builds the Express application (no listen: server.js and the tests attach it to HTTPS).
+
+const express = require('express');
+const helmet = require('helmet');
+const { globalLimiter } = require('./middleware/rateLimits');
+const { createSessionMiddleware, enforceAbsoluteLifetime } = require('./middleware/session');
+const { csrfProtect, csrfTokenRoute } = require('./security/csrf');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
+const healthRoutes = require('./routes/health');
+
+function createApp() {
+  const app = express();
+
+  // Hide "X-Powered-By: Express": no free framework fingerprint for attackers.
+  app.disable('x-powered-by');
+
+  app.use(
+    helmet({
+      // Strict CSP (spec §7.5): scripts, styles and everything else load only from our
+      // own origin, so injected <script> tags or inline handlers do not run (XSS defence).
+      contentSecurityPolicy: {
+        // No helmet defaults: the policy is exactly the one in the spec, nothing added.
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'"],
+          // data: allows small inline images (e.g. generated placeholders), nothing remote.
+          imgSrc: ["'self'", 'data:'],
+          // No Flash/Java plugins.
+          objectSrc: ["'none'"],
+          // Nobody may frame us (clickjacking); modern replacement for X-Frame-Options.
+          frameAncestors: ["'none'"],
+          // Stops an injected <base> tag from redirecting relative URLs to another site.
+          baseUri: ["'self'"],
+          // Forms can only submit to us, so injected forms cannot post data elsewhere.
+          formAction: ["'self'"],
+        },
+      },
+      // Clickjacking defence for older browsers that ignore frame-ancestors.
+      xFrameOptions: { action: 'deny' },
+      // HSTS: for 1 year the browser uses HTTPS only for this host, defeating SSL-stripping.
+      strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
+      // Do not leak our URLs (which may contain ids or tokens) to other sites.
+      referrerPolicy: { policy: 'no-referrer' },
+      // X-Content-Type-Options: nosniff is on by default: browsers must not guess content types
+      // (an uploaded "image" can never be run as a script).
+    })
+  );
+
+  // Rate limit first, so floods are stopped before we parse bodies or touch the session store.
+  app.use('/api', globalLimiter);
+
+  // Only JSON bodies up to 100kb: larger payloads are rejected with 413 before parsing
+  // (protects memory and CPU from oversized requests).
+  app.use(express.json({ limit: '100kb' }));
+
+  app.use(createSessionMiddleware());
+  app.use(enforceAbsoluteLifetime);
+
+  // Token endpoint is a GET (safe method), so it is reachable before the CSRF check.
+  app.get('/api/csrf-token', csrfTokenRoute);
+  // Every state-changing request below this line needs a valid CSRF token.
+  app.use(csrfProtect);
+
+  app.use('/api/health', healthRoutes);
+
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
+
+module.exports = { createApp };

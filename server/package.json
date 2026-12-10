@@ -6,12 +6,19 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "jest"
+    "test": "jest",
+    "cert": "node scripts/make-dev-cert.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "dotenv": "^16.6.1",
-    "mysql2": "^3.26.6"
+    "express": "^4.22.3",
+    "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "mysql2": "^3.26.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "jest": "^30.5.2",
