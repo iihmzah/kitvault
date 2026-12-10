@@ -67,10 +67,18 @@ async function createUser({ email, password, role = 'user', verified = true, ful
   return { id: result.insertId };
 }
 
-/** Logs an agent in (fetching a CSRF token first if needed). Returns the response. */
+/**
+ * Logs an agent in (fetching a CSRF token first if needed). Returns the response.
+ * Login issues a NEW CSRF token for the new session; the agent switches to it.
+ */
 async function login(agent, email, password) {
   if (!agent.csrfToken) await agent.csrf();
-  return agent.post('/api/auth/login').send({ email, password });
+  const res = await agent.post('/api/auth/login').send({ email, password });
+  if (res.status === 200 && res.body.csrfToken) {
+    agent.csrfToken = res.body.csrfToken;
+    agent.set('X-CSRF-Token', agent.csrfToken);
+  }
+  return res;
 }
 
 module.exports = { resetDb, startServer, createUser, login };
