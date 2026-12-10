@@ -1,0 +1,44 @@
+/* KitVault design tokens: a kit room on matchday.
+   Floodlit pitch green + line chalk, with programme yellow reserved for prices and the main
+   action. Condensed shirt-number display type over a road-signage grotesque. */
+:root {
+  --pitch: #0f2b21;        /* ink, hero, header */
+  --pitch-2: #17402f;      /* raised surfaces on pitch */
+  --chalk: #f3f5f0;        /* page */
+  --paper: #ffffff;        /* cards, forms */
+  --yellow: #ffd23f;       /* the one accent: prices, primary buttons */
+  --yellow-ink: #3a2e00;   /* text on yellow */
+  --red: #c8323a;          /* low stock, errors */
+  --red-soft: #fbe9ea;
+  --green-ok: #1d7a4a;
+  --green-soft: #e6f3ec;
+  --terrace: #5f6f68;      /* secondary text (AA on chalk) */
+  --line: #d5dbd6;         /* hairlines */
+  --line-strong: #9aa8a1;
+
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+
+  /* Type scale (perfect fourth, 1.333) */
+  --step--1: 0.85rem;
+  --step-0: 1rem;
+  --step-1: 1.333rem;
+  --step-2: 1.777rem;
+  --step-3: 2.369rem;
+  --step-4: 3.157rem;
+  --step-5: 4.209rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --radius-s: 3px;
+  --radius-m: 8px;
+  --page-max: 1200px;
+  --focus: 0 0 0 3px var(--yellow), 0 0 0 5px var(--pitch);
+}

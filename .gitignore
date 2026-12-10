@@ -18,3 +18,5 @@ dist/
 coverage/
 .superpowers/
 *.log
+client/playwright-report/
+client/test-results/
