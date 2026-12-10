@@ -3,6 +3,7 @@
 // Builds the Express application (no listen: server.js and the tests attach it to HTTPS).
 
 const express = require('express');
+const config = require('./config');
 const helmet = require('helmet');
 const { globalLimiter } = require('./middleware/rateLimits');
 const { createSessionMiddleware, enforceAbsoluteLifetime } = require('./middleware/session');
@@ -14,6 +15,7 @@ const productRoutes = require('./routes/products');
 const cartRoutes = require('./routes/cart');
 const orderRoutes = require('./routes/orders');
 const profileRoutes = require('./routes/profile');
+const adminRoutes = require('./routes/admin');
 
 function createApp() {
   const app = express();
@@ -55,6 +57,11 @@ function createApp() {
     })
   );
 
+  // Product images (seed artwork + admin uploads). Static files only: express.static never
+  // executes anything, helmet's nosniff stops browsers from treating an image as a script,
+  // dotfiles are refused, and no directory listings are served.
+  app.use('/uploads', express.static(config.uploadDir, { dotfiles: 'deny', index: false }));
+
   // Rate limit first, so floods are stopped before we parse bodies or touch the session store.
   app.use('/api', globalLimiter);
 
@@ -76,6 +83,7 @@ function createApp() {
   app.use('/api/cart', cartRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api/profile', profileRoutes);
+  app.use('/api/admin', adminRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

@@ -161,6 +161,49 @@ async function deleteOtherSessions(userId, keepSessionId) {
   );
 }
 
+// ---------------------------------------------------------------------------------------
+// Admin functions (routes/admin/users.js). The password hash is never selected here.
+// ---------------------------------------------------------------------------------------
+
+const ADMIN_USER_COLUMNS = `id, email, full_name, role, is_active, is_verified, is_flagged, flag_reason,
+  last_login_at, last_login_ip, created_at`;
+
+function toAdminUser(u) {
+  return {
+    id: u.id, email: u.email, fullName: u.full_name, role: u.role,
+    isActive: Boolean(u.is_active), isVerified: Boolean(u.is_verified), isFlagged: Boolean(u.is_flagged),
+    flagReason: u.flag_reason, lastLoginAt: u.last_login_at, lastLoginIp: u.last_login_ip, createdAt: u.created_at,
+  };
+}
+
+async function adminListUsers({ flagged, page, limit }) {
+  // Fixed SQL fragment chosen by a boolean, never text from the request.
+  const where = flagged ? 'is_flagged = 1' : '1 = 1';
+  const [[{ total }]] = await pool.execute(`SELECT COUNT(*) AS total FROM users WHERE ${where}`);
+  const [rows] = await pool.execute(
+    `SELECT ${ADMIN_USER_COLUMNS} FROM users WHERE ${where} ORDER BY is_flagged DESC, created_at DESC, id DESC LIMIT ? OFFSET ?`,
+    [String(limit), String((page - 1) * limit)]
+  );
+  const count = Number(total);
+  return { items: rows.map(toAdminUser), total: count, page, pages: Math.ceil(count / limit) };
+}
+
+async function adminGetUser(id) {
+  const [rows] = await pool.execute(`SELECT ${ADMIN_USER_COLUMNS} FROM users WHERE id = ?`, [id]);
+  return rows[0] ? toAdminUser(rows[0]) : null;
+}
+
+/** Only is_active and the flag can be changed by an admin here (never role or email). */
+async function adminUpdateUser(id, { isActive, clearFlag }) {
+  if (isActive !== undefined) await pool.execute('UPDATE users SET is_active = ? WHERE id = ?', [isActive ? 1 : 0, id]);
+  if (clearFlag) await pool.execute('UPDATE users SET is_flagged = 0, flag_reason = NULL WHERE id = ?', [id]);
+}
+
+/** Deletes every session of a user (deactivation: logged out everywhere at once). */
+async function deleteAllSessions(userId) {
+  await pool.execute("DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.userId') = ?", [userId]);
+}
+
 module.exports = {
   findByEmail,
   findPublicById,
@@ -174,6 +217,10 @@ module.exports = {
   getPasswordHash,
   setPasswordHash,
   deleteOtherSessions,
+  adminListUsers,
+  adminGetUser,
+  adminUpdateUser,
+  deleteAllSessions,
   MAX_FAILED_LOGINS,
   LOCK_MINUTES,
 };

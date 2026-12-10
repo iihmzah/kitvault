@@ -4,7 +4,7 @@
 // Every security log event is passed to onEvent(); each rule decides whether the event
 // (plus recent history in security_logs) is suspicious and, if so, flags the account and
 // writes a critical SUSPICIOUS_FLAGGED event that the admin dashboard shows as an alert.
-// Rules 1-2 (logins) and 3 (payments) are here; admin probing (rule 4) comes in Task 8.
+// Rules: 1-2 logins, 3 payments, 4 admin probing.
 
 const { pool } = require('../db/pool');
 
@@ -15,6 +15,9 @@ const STUFFING_ACCOUNTS_THRESHOLD = 5;
 // Rule 3: declined payments, 10-minute window (spec §7.10).
 const DECLINES_WINDOW_MINUTES = 10;
 const DECLINES_THRESHOLD = 3;
+// Rule 4: denied admin requests, 10-minute window (spec §7.10).
+const PROBING_WINDOW_MINUTES = 10;
+const PROBING_THRESHOLD = 3;
 
 // Only real guessing failures count. A locked, deactivated or unverified account answering
 // a CORRECT password is not brute force, and must not get a legitimate user flagged.
@@ -152,8 +155,35 @@ async function paymentDeclinesRule(evt) {
   });
 }
 
+/**
+ * Rule 4: >= 3 ACCESS_DENIED for one (logged-in, non-admin) user within 10 min -> flag.
+ * A normal user repeatedly calling admin URLs is probing for broken access control.
+ */
+async function adminProbingRule(evt) {
+  if (evt.type !== 'ACCESS_DENIED' || !evt.userId) return;
+  await serialized(`admin_probing:${evt.userId}`, async () => {
+    const [[{ denials }]] = await pool.execute(
+      `SELECT COUNT(*) AS denials FROM security_logs
+        WHERE event_type = 'ACCESS_DENIED' AND user_id = ?
+          AND created_at >= NOW() - INTERVAL ? MINUTE`,
+      [evt.userId, PROBING_WINDOW_MINUTES]
+    );
+    if (denials < PROBING_THRESHOLD) return;
+    if (await alreadyAlerted('admin_probing', 'user_id', evt.userId, PROBING_WINDOW_MINUTES)) return;
+
+    await flagUsers([evt.userId], `${denials} denied admin requests within ${PROBING_WINDOW_MINUTES} minutes`);
+    await logEvent({
+      type: 'SUSPICIOUS_FLAGGED',
+      severity: 'critical',
+      userId: evt.userId,
+      ip: evt.ip,
+      details: { rule: 'admin_probing', denials, windowMinutes: PROBING_WINDOW_MINUTES },
+    });
+  });
+}
+
 /** @type {Array<(evt: object) => Promise<void>>} */
-const rules = [failedLoginsRule, credentialStuffingRule, paymentDeclinesRule];
+const rules = [failedLoginsRule, credentialStuffingRule, paymentDeclinesRule, adminProbingRule];
 
 /**
  * Runs every rule on one event. A broken rule must never stop the others or the request,

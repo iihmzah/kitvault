@@ -64,4 +64,12 @@ async function logEvent({ type, severity = 'info', req = null, userId = null, ad
   await detector.onEvent(evt);
 }
 
-module.exports = { logEvent, redact };
+/**
+ * ADMIN_ACTION audit entry (non-repudiation, spec §8 "Repudiation"): which admin did what to
+ * which target, with the values before and after, so no admin can deny or hide a change.
+ */
+function logAdminAction(req, { action, target, before = null, after = null, userId = null }) {
+  return logEvent({ type: 'ADMIN_ACTION', req, userId, adminId: req.user.id, details: { action, target, before, after } });
+}
+
+module.exports = { logEvent, logAdminAction, redact };

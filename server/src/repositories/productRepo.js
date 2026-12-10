@@ -144,4 +144,114 @@ async function findVariantForUpdate(conn, variantId) {
   return { variantId: r.variant_id, productId: r.product_id, productName: r.name, size: r.size, stock: r.stock, price: r.price };
 }
 
-module.exports = { list, findBySlug, filterOptions, findVariantForUpdate, escapeLike, SORTS };
+// ---------------------------------------------------------------------------------------
+// Admin functions (routes/admin/products.js, behind requireRole('admin')).
+// ---------------------------------------------------------------------------------------
+
+/** Full product (active or not) with variants, for the admin edit form and audit logs. */
+async function adminGet(id, conn = pool) {
+  const [rows] = await conn.execute('SELECT * FROM products WHERE id = ?', [id]);
+  const p = rows[0];
+  if (!p) return null;
+  const [variants] = await conn.execute(
+    `SELECT v.id, v.size, v.stock FROM product_variants v WHERE v.product_id = ? ORDER BY ${SIZE_ORDER}`,
+    [id]
+  );
+  return {
+    id: p.id, name: p.name, slug: p.slug, sport: p.sport, category: p.category, club: p.club, league: p.league,
+    season: p.season, era: p.era, kitType: p.kit_type, description: p.description,
+    // Raw DECIMAL string here (exact value for audit before/after) and formatted for display.
+    priceRaw: p.price, price: formatJod(toFils(p.price)),
+    imagePath: p.image_path, isActive: Boolean(p.is_active),
+    variants: variants.map((v) => ({ id: v.id, size: v.size, stock: v.stock })),
+  };
+}
+
+/** Admin list: inactive products included, newest first, optional name/club search. */
+async function adminList({ q, page, limit }) {
+  const params = [];
+  let where = '1 = 1';
+  if (q) {
+    const pattern = `%${escapeLike(q)}%`;
+    where = `(p.name LIKE ? ESCAPE '${LIKE_ESCAPE}' OR p.club LIKE ? ESCAPE '${LIKE_ESCAPE}')`;
+    params.push(pattern, pattern);
+  }
+  const [[{ total }]] = await pool.execute(`SELECT COUNT(*) AS total FROM products p WHERE ${where}`, params);
+  const [rows] = await pool.execute(
+    `SELECT p.id, p.name, p.slug, p.sport, p.category, p.club, p.season, p.era, p.price, p.image_path, p.is_active,
+            (SELECT COALESCE(SUM(v.stock), 0) FROM product_variants v WHERE v.product_id = p.id) AS total_stock
+       FROM products p WHERE ${where} ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`,
+    [...params, String(limit), String((page - 1) * limit)]
+  );
+  const count = Number(total);
+  return {
+    items: rows.map((r) => ({
+      id: r.id, name: r.name, slug: r.slug, sport: r.sport, category: r.category, club: r.club, season: r.season,
+      era: r.era, price: formatJod(toFils(r.price)), imagePath: r.image_path, isActive: Boolean(r.is_active),
+      totalStock: Number(r.total_stock),
+    })),
+    total: count,
+    page,
+    pages: Math.ceil(count / limit),
+  };
+}
+
+// Column list is fixed here; values always go through "?" placeholders.
+const PRODUCT_COLUMNS = ['name', 'slug', 'sport', 'category', 'club', 'league', 'season', 'era', 'kit_type', 'description', 'price', 'is_active'];
+
+function productValues(d) {
+  return [d.name, d.slug, d.sport, d.category, d.club ?? null, d.league ?? null, d.season ?? null, d.era, d.kitType,
+    d.description ?? null, d.price, d.isActive === false ? 0 : 1];
+}
+
+async function insertProduct(conn, data) {
+  const [r] = await conn.execute(
+    `INSERT INTO products (${PRODUCT_COLUMNS.join(', ')}) VALUES (${PRODUCT_COLUMNS.map(() => '?').join(', ')})`,
+    productValues(data)
+  );
+  return r.insertId;
+}
+
+async function updateProduct(conn, id, data) {
+  await conn.execute(
+    `UPDATE products SET ${PRODUCT_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`,
+    [...productValues(data), id]
+  );
+}
+
+/**
+ * Makes the product's variants match the list (size -> stock). Sizes no longer listed are
+ * deleted if no order ever used them; otherwise kept with stock 0 so order history
+ * (order_items -> variant) stays intact.
+ */
+async function replaceVariants(conn, productId, variants) {
+  for (const v of variants) {
+    await conn.execute(
+      `INSERT INTO product_variants (product_id, size, stock) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE stock = VALUES(stock)`,
+      [productId, v.size, v.stock]
+    );
+  }
+  const [existing] = await conn.execute('SELECT id, size FROM product_variants WHERE product_id = ?', [productId]);
+  const keep = new Set(variants.map((v) => v.size));
+  for (const row of existing.filter((e) => !keep.has(e.size))) {
+    const [[used]] = await conn.execute('SELECT COUNT(*) AS n FROM order_items WHERE variant_id = ?', [row.id]);
+    if (Number(used.n) > 0) await conn.execute('UPDATE product_variants SET stock = 0 WHERE id = ?', [row.id]);
+    else await conn.execute('DELETE FROM product_variants WHERE id = ?', [row.id]);
+  }
+}
+
+/** Soft delete (Review Focus 3): the row stays so past orders keep their item details. */
+async function softDelete(id) {
+  const [r] = await pool.execute('UPDATE products SET is_active = 0 WHERE id = ?', [id]);
+  return r.affectedRows === 1;
+}
+
+async function setImage(id, imagePath) {
+  await pool.execute('UPDATE products SET image_path = ? WHERE id = ?', [imagePath, id]);
+}
+
+module.exports = {
+  list, findBySlug, filterOptions, findVariantForUpdate, escapeLike, SORTS,
+  adminGet, adminList, insertProduct, updateProduct, replaceVariants, softDelete, setImage,
+};

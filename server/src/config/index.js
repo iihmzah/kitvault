@@ -70,6 +70,11 @@ const config = Object.freeze({
   }),
   sessionSecret,
   dataKey,
+  // Uploaded product images live OUTSIDE src/ (never executed, never mixed with code).
+  // Tests use a throw-away folder so they do not litter the real uploads folder.
+  uploadDir: env === 'test'
+    ? require('path').join(require('os').tmpdir(), 'kitvault-test-uploads')
+    : require('path').join(__dirname, '..', '..', 'uploads'),
 });
 
 module.exports = config;
