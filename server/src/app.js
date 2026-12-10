@@ -13,6 +13,7 @@ const authRoutes = require('./routes/auth');
 const productRoutes = require('./routes/products');
 const cartRoutes = require('./routes/cart');
 const orderRoutes = require('./routes/orders');
+const profileRoutes = require('./routes/profile');
 
 function createApp() {
   const app = express();
@@ -74,6 +75,7 @@ function createApp() {
   app.use('/api/products', productRoutes);
   app.use('/api/cart', cartRoutes);
   app.use('/api/orders', orderRoutes);
+  app.use('/api/profile', profileRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

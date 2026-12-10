@@ -10,24 +10,23 @@ const { requireAuth } = require('../middleware/auth');
 const { logEvent } = require('../security/logger');
 const { escapeHtml, send } = require('../services/mailer');
 const { formatJod } = require('../utils/money');
+const { cleanText, phone, postal } = require('../utils/schemas');
 const checkoutService = require('../services/checkoutService');
 const { PaymentError } = require('../services/paymentSimulator');
 const orderRepo = require('../repositories/orderRepo');
 
 const router = express.Router();
 
-/** Text field: control characters stripped and trimmed, then length-checked (spec §7.5). */
-const text = (min, max) =>
-  z.string().max(max * 3).transform((s) => s.replace(/\p{Cc}/gu, '').trim()).pipe(z.string().min(min).max(max));
+// Text fields: control characters stripped, trimmed, length-checked (spec §7.5).
+const text = cleanText;
 
 const shippingSchema = z.object({
   fullName: text(1, 100),
-  // Digits, spaces, + ( ) - only.
-  phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/),
+  phone,
   line1: text(1, 200),
   city: text(1, 100),
   country: text(2, 64),
-  postal: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().regex(/^[A-Za-z0-9 -]{2,12}$/).optional()),
+  postal,
 });
 
 // Card fields are format-checked here (400) and fully checked by the simulator (422).

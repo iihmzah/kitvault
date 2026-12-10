@@ -6,6 +6,7 @@
 // depend on the app server's clock agreeing with the database.
 
 const { pool } = require('../db/pool');
+const { encryptField, decryptField } = require('../security/crypto');
 
 // Spec §7.7: lockout after this many CONSECUTIVE failures, for LOCK_MINUTES.
 const MAX_FAILED_LOGINS = 5;
@@ -96,6 +97,70 @@ async function recordSuccessfulLogin(userId, ip) {
   );
 }
 
+/** Profile with personal data DECRYPTED for its owner. address is null until one is saved. */
+async function getProfile(userId) {
+  const [rows] = await pool.execute(
+    `SELECT u.email, u.full_name, u.phone_enc, a.line1_enc, a.city_enc, a.country, a.postal_enc
+       FROM users u LEFT JOIN addresses a ON a.user_id = u.id
+      WHERE u.id = ?`,
+    [userId]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    email: r.email,
+    fullName: r.full_name,
+    phone: decryptField(r.phone_enc),
+    address: r.line1_enc
+      ? { line1: decryptField(r.line1_enc), city: decryptField(r.city_enc), country: r.country, postal: decryptField(r.postal_enc) }
+      : null,
+  };
+}
+
+/**
+ * Updates name, phone and address. Phone and address parts are ENCRYPTED before they reach
+ * SQL (a stolen DB dump does not reveal them). Only these columns can change: email, role,
+ * is_active etc. are not parameters, so a request cannot touch them (mass assignment).
+ * phone/address === null clears them; undefined leaves them as they are.
+ */
+async function updateProfile(conn, userId, { fullName, phone, address }) {
+  await conn.execute('UPDATE users SET full_name = ? WHERE id = ?', [fullName, userId]);
+  if (phone !== undefined) await conn.execute('UPDATE users SET phone_enc = ? WHERE id = ?', [encryptField(phone), userId]);
+  if (address === null) {
+    await conn.execute('DELETE FROM addresses WHERE user_id = ?', [userId]);
+  } else if (address) {
+    // One address per user (UNIQUE user_id): insert the first time, replace afterwards.
+    await conn.execute(
+      `INSERT INTO addresses (user_id, line1_enc, city_enc, country, postal_enc) VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE line1_enc = VALUES(line1_enc), city_enc = VALUES(city_enc),
+                               country = VALUES(country), postal_enc = VALUES(postal_enc)`,
+      [userId, encryptField(address.line1), encryptField(address.city), address.country, encryptField(address.postal ?? null)]
+    );
+  }
+}
+
+/** The bcrypt hash, only for verifying the current password on a password change. */
+async function getPasswordHash(userId) {
+  const [rows] = await pool.execute('SELECT password_hash FROM users WHERE id = ?', [userId]);
+  return rows[0] ? rows[0].password_hash : null;
+}
+
+async function setPasswordHash(userId, hash) {
+  await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, userId]);
+}
+
+/**
+ * Deletes every stored session of this user EXCEPT keepSessionId. After a password change,
+ * anyone who stole a session cookie (or is still logged in elsewhere) is logged out at once -
+ * the point of server-side sessions (spec §7.3).
+ */
+async function deleteOtherSessions(userId, keepSessionId) {
+  await pool.execute(
+    "DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.userId') = ? AND session_id <> ?",
+    [userId, keepSessionId]
+  );
+}
+
 module.exports = {
   findByEmail,
   findPublicById,
@@ -104,6 +169,11 @@ module.exports = {
   consumeVerifyToken,
   recordFailedLogin,
   recordSuccessfulLogin,
+  getProfile,
+  updateProfile,
+  getPasswordHash,
+  setPasswordHash,
+  deleteOtherSessions,
   MAX_FAILED_LOGINS,
   LOCK_MINUTES,
 };
