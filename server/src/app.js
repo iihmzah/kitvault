@@ -18,7 +18,13 @@ const orderRoutes = require('./routes/orders');
 const profileRoutes = require('./routes/profile');
 const adminRoutes = require('./routes/admin');
 
-function createApp() {
+/**
+ * createApp({ clientDist }) - clientDist is the folder of the built React app (client/dist).
+ * Given in production only: Express then serves the SPA from the SAME HTTPS origin as the API,
+ * so cookies stay first-party (SameSite=Strict works) and one strict CSP covers everything.
+ * In development Vite serves the client and proxies /api here.
+ */
+function createApp({ clientDist = null } = {}) {
   const app = express();
 
   // Hide "X-Powered-By: Express": no free framework fingerprint for attackers.
@@ -64,6 +70,18 @@ function createApp() {
   // Seed artwork is committed with the code (server/uploads/seed) and always served from there.
   app.use('/uploads/seed', express.static(path.join(__dirname, '..', 'uploads', 'seed'), { dotfiles: 'deny', index: false }));
   app.use('/uploads', express.static(config.uploadDir, { dotfiles: 'deny', index: false }));
+
+  if (clientDist) {
+    // Vite puts a content hash in every asset file name, so they can be cached "forever".
+    app.use('/assets', express.static(path.join(clientDist, 'assets'), { immutable: true, maxAge: '1y', dotfiles: 'deny' }));
+    // Other build files (favicon, index.html). dotfiles: 'deny' - nothing hidden is ever served;
+    // express.static also rejects "../" path traversal out of the folder.
+    app.use(express.static(clientDist, { dotfiles: 'deny', index: 'index.html' }));
+    // SPA fallback: a deep link such as /shop?era=vintage is a client-side route, so the
+    // browser gets index.html. Only for GET page requests - never for /api or /uploads, which
+    // must keep answering JSON 404s instead of HTML.
+    app.get(/^(?!\/api\/|\/api$|\/uploads\/|\/assets\/).*/, (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  }
 
   // Rate limit first, so floods are stopped before we parse bodies or touch the session store.
   app.use('/api', globalLimiter);

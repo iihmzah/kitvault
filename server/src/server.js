@@ -75,8 +75,17 @@ async function main() {
   }
 
   const { createApp } = require('./app');
+  // Production: serve the built React app (npm run build) from this same HTTPS origin.
+  let clientDist = null;
+  if (config.env === 'production') {
+    clientDist = path.resolve(__dirname, '../../client/dist');
+    if (!fs.existsSync(path.join(clientDist, 'index.html'))) {
+      console.error('\n[kitvault] client/dist is missing. Build the client first with:  npm run build\n');
+      process.exit(1);
+    }
+  }
   // TLS 1.2 is the floor: older protocol versions have known weaknesses (POODLE, BEAST).
-  const httpsServer = https.createServer({ ...tls, minVersion: 'TLSv1.2' }, createApp());
+  const httpsServer = https.createServer({ ...tls, minVersion: 'TLSv1.2' }, createApp({ clientDist }));
   try {
     await listen(httpsServer, config.httpsPort, 'HTTPS_PORT');
   } catch (err) {
@@ -107,4 +116,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { loadCerts, createRedirectApp, listen, CERT_DIR };
+module.exports = { main, loadCerts, createRedirectApp, listen, CERT_DIR };

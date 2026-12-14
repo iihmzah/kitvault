@@ -1,0 +1,863 @@
+{
+  "info": {
+    "name": "KitVault security tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Attack requests against the local KitVault server, for report screenshots.\n\nBefore running: start the store (npm start or npm run dev), and in Postman Settings turn OFF 'SSL certificate verification' (the local certificate is self-signed) unless you used mkcert.\n\nRun the folders in order. '0 Setup' gets a CSRF token and logs in as the seed user; Postman's cookie jar keeps the session cookie."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "orderNumber",
+      "value": "KV-0000000000"
+    },
+    {
+      "key": "otherCartItemId",
+      "value": "999999"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup",
+      "item": [
+        {
+          "name": "Get CSRF token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/csrf-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "csrf-token"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as the seed user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@kitvault.test\",\n  \"password\": \"Retro#Jersey2017\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 SQL injection",
+      "item": [
+        {
+          "name": "Login with ' OR 1=1 -- as email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Expected 400 (not an email) - nobody is logged in. Prepared statements mean the text is never SQL.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"' OR 1=1 -- \",\n  \"password\": \"anything\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with injection in the password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Expected 401 'Invalid email or password'.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@kitvault.test\",\n  \"password\": \"' OR '1'='1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search with ' OR 1=1 --",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?q=%27%20OR%201%3D1%20--",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "%27%20OR%201%3D1%20--"
+                }
+              ]
+            },
+            "description": "Expected 200 with 0 items: the search term is a bound, LIKE-escaped value."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no rows leaked', () => pm.expect(pm.response.json().items.length).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sort injection",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?sort=id%3BDROP%20TABLE%20users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "id%3BDROP%20TABLE%20users"
+                }
+              ]
+            },
+            "description": "Expected 400: sort only accepts allow-listed names."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 XSS",
+      "item": [
+        {
+          "name": "Store <script> in the profile name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile"
+              ]
+            },
+            "description": "Expected 200: stored as plain text. Open /profile in the browser: it is shown as text, never run (React escaping + CSP).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"<script>alert(1)</script>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returned as literal text', () => pm.expect(pm.response.json().fullName).to.eql('<script>alert(1)</script>'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSP header present",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('strict CSP', () => pm.expect(pm.response.headers.get('Content-Security-Policy')).to.include(\"script-src 'self'\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Put the profile name back",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sami Haddad\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 CSRF",
+      "item": [
+        {
+          "name": "Add to cart WITHOUT the CSRF token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "description": "Expected 403 'Invalid CSRF token', logged as CSRF_REJECTED in Admin > Security logs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": 1,\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 IDOR",
+      "item": [
+        {
+          "name": "Read someone else's order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderNumber}}"
+              ]
+            },
+            "description": "Set the collection variable orderNumber to an order placed by ANOTHER account (see Admin or the DB). Expected 404: every order query has WHERE user_id = ?."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change someone else's cart line",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/{{otherCartItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "{{otherCartItemId}}"
+              ]
+            },
+            "description": "Set the collection variable otherCartItemId to a cart line id that belongs to ANOTHER account (log in as admin@kitvault.test in the browser, add an item, then read its id from GET /api/cart or the cart_items table). Expected 404, and that line's quantity is unchanged: every cart query has WHERE user_id = ?.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 Admin route as a normal user",
+      "item": [
+        {
+          "name": "List users as user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ]
+            },
+            "description": "Expected 403, logged as ACCESS_DENIED. Three in 10 minutes flag the account (detector rule 4)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a product as user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hack\",\n  \"sport\": \"football\",\n  \"category\": \"jersey\",\n  \"era\": \"current\",\n  \"kitType\": \"home\",\n  \"price\": \"1.00\",\n  \"variants\": [\n    {\n      \"size\": \"M\",\n      \"stock\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Price tampering",
+      "item": [
+        {
+          "name": "Add to cart with price 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "description": "Expected 201: price fields are stripped; the cart shows the database price.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": 1,\n  \"quantity\": 1,\n  \"price\": \"0.000\",\n  \"unitPrice\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('price comes from the DB', () => pm.response.json().items.forEach(i => pm.expect(Number(i.unitPrice)).to.be.above(0)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout sending total 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "checkout"
+              ]
+            },
+            "description": "Expected 201: the order total is recomputed from database prices; total/items in the body are ignored.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"total\": \"0.000\",\n  \"items\": [\n    {\n      \"variantId\": 1,\n      \"price\": \"0.001\"\n    }\n  ],\n  \"shipping\": {\n    \"fullName\": \"Sami Haddad\",\n    \"phone\": \"0791234567\",\n    \"line1\": \"Rainbow St 3\",\n    \"city\": \"Amman\",\n    \"country\": \"Jordan\"\n  },\n  \"card\": {\n    \"cardNumber\": \"4242424242424242\",\n    \"expMonth\": 12,\n    \"expYear\": 2030,\n    \"cvv\": \"123\",\n    \"cardholder\": \"Sami Haddad\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('real total charged', () => pm.expect(Number(pm.response.json().total)).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Checkout with a real-looking card",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "checkout"
+              ]
+            },
+            "description": "Expected 422 'Use a test card' (or 400 'Your cart is empty' if the cart is empty - add an item first).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipping\": {\n    \"fullName\": \"Sami Haddad\",\n    \"phone\": \"0791234567\",\n    \"line1\": \"Rainbow St 3\",\n    \"city\": \"Amman\",\n    \"country\": \"Jordan\"\n  },\n  \"card\": {\n    \"cardNumber\": \"5555555555554444\",\n    \"expMonth\": 12,\n    \"expYear\": 2030,\n    \"cvv\": \"123\",\n    \"cardholder\": \"Sami Haddad\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 Brute force (Collection Runner, 7 iterations)",
+      "item": [
+        {
+          "name": "Wrong password for victim@kitvault.test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Run this folder in the Collection Runner with 7 iterations. Attempts 1-5 -> 401, attempt 6+ -> 429 (5 failed attempts per IP+email per 15 min). Logged as LOGIN_FAILED and RATE_LIMITED. Against a real account, 5 failures also lock it for 15 minutes (423) and flag it (detector rule 1).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"victim@kitvault.test\",\n  \"password\": \"Wrong#Password99\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the newest CSRF token (login and password change issue a fresh one).",
+                  "try { const b = pm.response.json(); if (b && b.csrfToken) pm.collectionVariables.set('csrfToken', b.csrfToken); } catch (e) {}",
+                  "pm.test('401 or 429', () => pm.expect(pm.response.code).to.be.oneOf([401, 429]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,14 +4,17 @@
   "private": true,
   "description": "KitVault - secure jersey e-commerce store (Secure Electronic Commerce course project)",
   "scripts": {
+    "setup": "npm install --prefix server && npm install --prefix client",
     "dev": "node scripts/dev.js",
     "build": "npm run build --prefix client",
-    "start": "npm start --prefix server",
+    "start": "node scripts/start.js",
     "test": "npm test --prefix server",
     "db:init": "node server/scripts/db-init.js",
     "gen:secrets": "node server/scripts/gen-secrets.js",
     "cert": "node server/scripts/make-dev-cert.js",
     "lint": "npm run lint --prefix client",
-    "test:e2e": "npm run test:e2e --prefix client"
+    "test:e2e": "npm run test:e2e --prefix client",
+    "package": "node scripts/package-submission.js",
+    "test:e2e:prod": "npm run test:e2e:prod --prefix client"
   }
 }

@@ -25,5 +25,10 @@
     "jest": "^30.5.2",
     "selfsigned": "^5.5.0",
     "supertest": "^7.3.2"
+  },
+  "overrides": {
+    "express-mysql-session": {
+      "mysql2": "$mysql2"
+    }
   }
 }

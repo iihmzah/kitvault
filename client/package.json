@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src e2e playwright.config.js",
-    "test:e2e": "playwright test"
+    "lint": "eslint src e2e e2e-prod playwright.config.js playwright.prod.config.js",
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "vite build && playwright test -c playwright.prod.config.js"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
