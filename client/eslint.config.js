@@ -28,7 +28,7 @@ export default [
     },
   },
   {
-    files: ['e2e/**/*.js', 'playwright.config.js', 'vite.config.js', 'eslint.config.js'],
+    files: ['e2e/**/*.js', 'e2e-prod/**/*.js', 'screenshots/**/*.js', 'playwright*.config.js', 'vite.config.js', 'eslint.config.js'],
     // e2e code also runs snippets inside the page (page.evaluate), hence browser globals too.
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
   },

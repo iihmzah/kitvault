@@ -1,10 +1,86 @@
 # KitVault: secure jersey store
 
-KitVault sells current and vintage football and basketball jerseys, plus gear. It was built for
-the Secure Electronic Commerce course. The stack is React (Vite) for the client, Node.js +
-Express for the API, and MySQL/MariaDB for the database. Everything runs over HTTPS.
+[![CI](https://github.com/YOUR_GITHUB_USERNAME/kitvault/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_GITHUB_USERNAME/kitvault/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-Payments are **simulated**. No real card is ever charged, and only test cards are accepted.
+KitVault is a full-stack online store for current and vintage football and basketball
+jerseys, built security-first. Every layer was designed against a written STRIDE threat model:
+- passwords and personal data are protected at rest;
+- every request is validated, authorised and CSRF-checked;
+- checkout is race-safe, so two buyers can never both get the last vintage shirt;
+- suspicious activity (brute force, credential stuffing, card testing, admin probing) raises
+  alerts on an admin monitoring console.
+
+Each security claim is backed by an automated test, and the tests themselves were checked with
+mutation testing.
+
+> Built for the **Secure Electronic Commerce** course at **Amman Arab University**.
+> Payments are **simulated**: no real card is ever charged, and only documented test cards are accepted.
+
+![Home page: kit rail hero](docs/screenshots/home.png)
+
+## Security highlights
+
+- **Passwords:** bcrypt (cost 12) and a strength policy (length, character classes, top-10k
+  common list, no email name). Login errors are generic and take equal time, so accounts
+  cannot be enumerated.
+- **Encryption at rest:** AES-256-GCM field encryption for phone numbers, addresses,
+  cardholder names and card last-4. The card number, CVV and expiry are never stored or logged,
+  which a test verifies across every table.
+- **Sessions:** server-side sessions in MySQL; cookie HttpOnly + Secure + SameSite=Strict;
+  id regenerated at login and password change; 30 min idle and 8 h absolute timeouts;
+  deactivation takes effect on the next request.
+- **CSRF protection:** a synchronizer token in a header, compared in constant time, plus
+  SameSite=Strict.
+- **Strict Content-Security-Policy** (`script-src 'self'`, no inline script), HSTS, nosniff and
+  frame denial. React escaping, with `dangerouslySetInnerHTML` banned by lint.
+- **Injection-proof data access:** prepared statements only, an allow-list for sort columns,
+  escaped LIKE wildcards, and zod validation on every input (unknown fields dropped, so there
+  is no mass assignment).
+- **Rate limiting + lockout:** 5 failed logins per 15 min per IP+email, account lockout after 5
+  consecutive failures, sign-up and global API limits.
+- **Suspicious-activity detection:** 4 rules (brute force, credential stuffing, repeated
+  payment declines, admin-route probing) flag accounts and raise critical alerts.
+- **Race-safe checkout:** prices recomputed on the server in integer fils, stock locked with
+  `SELECT … FOR UPDATE` in a transaction. A concurrency test proves only one buyer gets the
+  last item.
+- **Access control:** server-side role checks and an owner check in every cart and order query
+  (IDOR-safe); admin actions audit-logged with before/after values.
+- **Safe uploads:** file type checked by magic bytes, 2 MB limit, random file names.
+- **STRIDE threat model:** every threat is mapped to its control and the test that proves it,
+  in [docs/security-evidence.md](docs/security-evidence.md).
+- **295 server tests + 15 browser tests:** Jest + Supertest against a real HTTPS server and
+  database, and Playwright end-to-end tests. Mutation testing confirmed that breaking any
+  security control makes a test fail.
+
+## Screenshots
+
+| Shop with filters | Product page with stock warning |
+|---|---|
+| ![Shop](docs/screenshots/shop.png) | ![Product](docs/screenshots/product.png) |
+| **Checkout (simulated payment)** | **Admin dashboard with a live alert** |
+| ![Checkout](docs/screenshots/checkout.png) | ![Admin dashboard](docs/screenshots/admin-dashboard.png) |
+
+**Security logs.** A credential-stuffing attempt (one IP, five accounts) is detected and
+flagged as critical:
+
+![Security logs](docs/screenshots/security-logs.png)
+
+To regenerate the screenshots, run `npm run screenshots` in `client/`. It builds the app, starts
+the production server with fresh seed data and captures every page.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Client | React 18, React Router 7, Vite 8, plain CSS design system (no UI framework) |
+| API | Node.js 22, Express 4 over HTTPS, express-session (MySQL store), helmet, express-rate-limit, zod, multer |
+| Data | MySQL 8 / MariaDB 10.4+, mysql2 prepared statements |
+| Security | bcrypt, Node `crypto` (AES-256-GCM, CSPRNG tokens) |
+| Testing | Jest + Supertest, Playwright, mutation testing, OWASP ZAP guide, Postman attack collection |
+| CI | GitHub Actions: Node 22 + MySQL 8 service container |
+
+The folder layout is in [Project structure](#8-project-structure) below.
 
 ---
 
@@ -95,6 +171,9 @@ npm run test:e2e:prod  # browser: builds the client, then tests production mode
 npm run lint           # client lint (includes react/no-danger: no dangerouslySetInnerHTML)
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs the same commands on every push and pull
+request, against a MySQL 8 service container.
+
 - Run `npm run db:init` once first (it creates `kitvault_test`). The server tests rebuild
   their own tables.
 - The first Playwright run needs a browser: `cd client`, then `npx playwright install chromium`, then `cd ..`.
@@ -139,6 +218,7 @@ client/                 React app (Vite)
   src/context/            auth and cart state
   src/pages/              shop, account and checkout pages; pages/admin/ = admin console
   e2e/, e2e-prod/         Playwright tests
+  screenshots/            Playwright script that captures the README screenshots
 server/
   src/app.js              Express app: security headers, sessions, CSRF, routes
   src/server.js           HTTPS server + HTTP→HTTPS redirect
@@ -152,9 +232,10 @@ server/
   tests/                  Jest tests
   uploads/seed/           generated jersey artwork (club colours only, no crests or logos)
 database/               schema.sql, seed.sql
-docs/                   design spec, plan, ZAP guide, security evidence map
+docs/                   design spec, plan, ZAP guide, security evidence map, screenshots/
 postman/                attack request collection
 scripts/                dev / start runners, packaging, certificate guide
+.github/workflows/       CI: server tests, lint and Playwright against MySQL 8
 ```
 
 ## 9. Dependency audit
@@ -200,3 +281,7 @@ to run if any of them were committed. Whoever unzips it follows sections 1–3.
 - Mail goes to the outbox table, not a real mail server.
 - Payments are simulated. A real store would use a PCI-compliant provider's hosted fields,
   so card data never reaches this server at all.
+
+## License
+
+[MIT](LICENSE) © 2026 HAMZA ABDALLAH ALABBADEI

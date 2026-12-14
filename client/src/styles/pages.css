@@ -204,7 +204,7 @@ dl.summary > div { display: flex; justify-content: space-between; gap: var(--spa
 .variants { border: 1px solid var(--line); border-radius: var(--radius-s); padding: var(--space-4); display: grid; gap: var(--space-3); }
 .variants legend { font-weight: 600; font-size: var(--step--1); padding: 0 var(--space-2); }
 .variants__row { display: grid; grid-template-columns: 7rem 7rem auto; gap: var(--space-3); align-items: end; justify-content: start; }
-.log-filters { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin-bottom: var(--space-4); }
+.log-filters { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin: var(--space-5) 0 var(--space-4); }
 .logs__details { font-size: 0.78rem; word-break: break-word; white-space: pre-wrap; }
 .sev-badge--warning { background: #fff1c7; border-color: #9a6b00; color: #6b4a00; }
 .sev-badge--critical { background: var(--red); border-color: var(--red); color: #fff; }
