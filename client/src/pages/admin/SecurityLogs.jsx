@@ -29,7 +29,8 @@ export default function SecurityLogs() {
   }, [qs]);
 
   function update(k, v) {
-    const next = new URLSearchParams(params);
+    // Live URL, not the last render's params (see Shop.jsx): quick filter changes must not undo each other.
+    const next = new URLSearchParams(window.location.search);
     if (v) next.set(k, v); else next.delete(k);
     if (k !== 'page') next.delete('page');
     setParams(next);

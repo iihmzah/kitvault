@@ -57,7 +57,10 @@ export default function Shop() {
   }, [queryString]);
 
   function update(changes) {
-    const next = new URLSearchParams(params);
+    // Start from the LIVE URL, not the `params` of the last render: navigations are applied in a
+    // React transition, so a quick second change (e.g. "Clear all filters" then picking an era)
+    // could otherwise rebuild the URL from stale params and bring back a cleared search.
+    const next = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(changes)) {
       if (v === '' || v === undefined || v === null) next.delete(k);
       else next.set(k, v);
