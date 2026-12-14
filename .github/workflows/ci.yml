@@ -9,8 +9,10 @@ permissions:
 
 # Settings for CI only. The app loads .env with dotenv, which never overrides a variable that is
 # already set, so these win over the generated .env without changing anything for local use.
+# NODE_ENV is deliberately NOT set here: Jest sets it to "test" only when it is unset, and the
+# test helpers refuse to reset any database unless NODE_ENV is "test" (they would otherwise
+# point at the main database).
 env:
-  NODE_ENV: development
   DB_HOST: 127.0.0.1
   DB_PORT: '3306'
   DB_USER: root
@@ -34,8 +36,8 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -67,8 +69,8 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -83,7 +85,7 @@ jobs:
         working-directory: client
       - run: npm run test:e2e
       - run: npm run test:e2e:prod
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: playwright-results
