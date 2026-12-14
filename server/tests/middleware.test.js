@@ -218,20 +218,25 @@ describe('rate limiters', () => {
 });
 
 describe('server bootstrap', () => {
+  // The HTTPS origin comes from APP_URL in .env (default https://localhost:8443), so these tests
+  // also pass on a machine where the port was changed because 8443 was busy.
+  const ORIGIN = new URL(require('../src/config').appUrl).origin;
+
   test('HTTP app 301-redirects to the HTTPS origin, keeping path and query', async () => {
     const res = await supertest(createRedirectApp()).get('/api/health?x=1');
     expect(res.status).toBe(301);
-    expect(res.headers.location).toBe('https://localhost:8443/api/health?x=1');
+    expect(res.headers.location).toBe(`${ORIGIN}/api/health?x=1`);
   });
 
   test('the redirect ignores the Host header (no open redirect)', async () => {
     const res = await supertest(createRedirectApp()).get('/login').set('Host', 'evil.example');
-    expect(res.headers.location).toBe('https://localhost:8443/login');
+    expect(res.headers.location).toBe(`${ORIGIN}/login`);
+    expect(res.headers.location).not.toContain('evil.example');
   });
 
   test('a protocol-relative path cannot redirect off-site', async () => {
     const res = await supertest(createRedirectApp()).get('//evil.example/x');
-    expect(res.headers.location.startsWith('https://localhost:8443/')).toBe(true);
+    expect(res.headers.location).toBe(`${ORIGIN}/evil.example/x`);
   });
 
   test('a busy port gives a clear message naming the port and its .env setting', async () => {

@@ -21,6 +21,8 @@ In the **XAMPP Control Panel**, start **MySQL**. Leave **Tomcat stopped**.
 > **Port 8080:** KitVault uses 8443 (HTTPS) and 8080 (redirect to HTTPS). XAMPP's **Tomcat**
 > and some other programs also use 8080. Either stop Tomcat, or pick another port in `.env`,
 > e.g. `HTTP_PORT=8081`. If a port is busy, the server says so and names the setting to change.
+> If you change `HTTPS_PORT`, change the port in `APP_URL` to match (e.g. `HTTPS_PORT=8444` and
+> `APP_URL=https://localhost:8444`): links and the HTTP redirect are built from `APP_URL`.
 > Apache (80/443) does not conflict.
 
 XAMPP's MySQL user is `root` with an **empty password** by default, which matches `.env.example`.
