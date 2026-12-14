@@ -16,5 +16,6 @@
     "test:e2e": "npm run test:e2e --prefix client",
     "package": "node scripts/package-submission.js",
     "test:e2e:prod": "npm run test:e2e:prod --prefix client"
-  }
+  },
+  "license": "MIT"
 }

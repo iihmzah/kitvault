@@ -30,5 +30,6 @@
     "express-mysql-session": {
       "mysql2": "$mysql2"
     }
-  }
+  },
+  "license": "MIT"
 }
