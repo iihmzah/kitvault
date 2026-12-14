@@ -1,6 +1,6 @@
 # KitVault: secure jersey store
 
-[![CI](https://github.com/YOUR_GITHUB_USERNAME/kitvault/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_GITHUB_USERNAME/kitvault/actions/workflows/ci.yml)
+[![CI](https://github.com/iihmzah/kitvault/actions/workflows/ci.yml/badge.svg)](https://github.com/iihmzah/kitvault/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
 KitVault is a full-stack online store for current and vintage football and basketball
