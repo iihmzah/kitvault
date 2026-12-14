@@ -39,7 +39,14 @@ const productBody = z
     price: z.union([z.string(), z.number()]).transform(String).pipe(z.string().regex(/^\d{1,8}(\.\d{1,2})?$/)),
     isActive: z.boolean().optional(),
     variants: z
-      .array(z.object({ size: z.enum(SIZES), stock: z.number().int().min(0).max(100000) }))
+      .array(
+        z.object({
+          size: z.enum(SIZES),
+          stock: z.number().int().min(0).max(100000),
+          // Stock the form showed when it was opened; lets the server detect sales made meanwhile.
+          loadedStock: z.number().int().min(0).max(100000).optional(),
+        })
+      )
       .max(SIZES.length)
       .refine((vs) => new Set(vs.map((v) => v.size)).size === vs.length, { message: 'Each size only once' }),
   })
@@ -107,6 +114,8 @@ router.put('/:id', validate({ params: idParams, body: productBody }), wrap(async
     });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'A product with this slug already exists' });
+    // Transaction rolled back: neither the fields nor any stock were changed.
+    if (err instanceof productRepo.StockChangedError) return res.status(409).json({ error: err.message });
     throw err;
   }
   const after = await productRepo.adminGet(id);

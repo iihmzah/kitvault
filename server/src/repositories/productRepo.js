@@ -219,13 +219,37 @@ async function updateProduct(conn, id, data) {
   );
 }
 
+class StockChangedError extends Error {
+  constructor(size, stock) {
+    super(`Stock for size ${size} changed to ${stock} while you were editing. Reload the product and try again.`);
+    this.status = 409;
+  }
+}
+
 /**
  * Makes the product's variants match the list (size -> stock). Sizes no longer listed are
  * deleted if no order ever used them; otherwise kept with stock 0 so order history
  * (order_items -> variant) stays intact.
  */
 async function replaceVariants(conn, productId, variants) {
+  // Lock this product's sizes (ascending id, the same order checkout locks in, so the two
+  // cannot deadlock). From here until commit no sale can change the stock we compare against.
+  const [locked] = await conn.execute(
+    'SELECT id, size, stock FROM product_variants WHERE product_id = ? ORDER BY id FOR UPDATE',
+    [productId]
+  );
+  const live = new Map(locked.map((r) => [r.size, r.stock]));
   for (const v of variants) {
+    const current = live.get(v.size);
+    // loadedStock = the stock the admin's form showed when it was opened. If a customer bought
+    // since then, writing the form's number back would resurrect sold items (the last vintage
+    // piece could be sold twice).
+    if (current !== undefined && v.loadedStock !== undefined && current !== v.loadedStock) {
+      // The admin did not touch this size: keep the live stock.
+      if (v.stock === v.loadedStock) continue;
+      // The admin changed it, but it also changed underneath them: refuse, nothing is saved.
+      throw new StockChangedError(v.size, current);
+    }
     await conn.execute(
       `INSERT INTO product_variants (product_id, size, stock) VALUES (?, ?, ?)
        ON DUPLICATE KEY UPDATE stock = VALUES(stock)`,
@@ -252,6 +276,7 @@ async function setImage(id, imagePath) {
 }
 
 module.exports = {
+  StockChangedError,
   list, findBySlug, filterOptions, findVariantForUpdate, escapeLike, SORTS,
   adminGet, adminList, insertProduct, updateProduct, replaceVariants, softDelete, setImage,
 };

@@ -16,6 +16,7 @@ export default function Profile() {
   const [pw, setPw] = useState(EMPTY_PW);
   const [pwErrors, setPwErrors] = useState({});
   const [busy, setBusy] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     // Ignore a response that arrives after this effect was cleaned up (StrictMode runs effects
@@ -32,12 +33,16 @@ export default function Profile() {
         country: p.address?.country || '',
         postal: p.address?.postal || '',
       });
+    }).catch((err) => {
+      // A 401 is handled globally (back to log in); anything else is shown instead of "Loading…" forever.
+      if (live && err.status !== 401) setLoadError(err.message);
     });
     return () => {
       live = false;
     };
   }, []);
 
+  if (loadError) return <p className="form-error" role="alert">Could not load your profile: {loadError}</p>;
   if (!form) return <p className="loading">Loading…</p>;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 

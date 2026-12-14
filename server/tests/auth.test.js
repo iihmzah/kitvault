@@ -153,9 +153,10 @@ describe('register', () => {
     expect(hours).toBeLessThanOrEqual(24.01);
   });
 
-  test('duplicate email -> same 201 message, nothing sent, existing account untouched', async () => {
+  test('duplicate of a VERIFIED account -> same 201 message, nothing sent, account untouched', async () => {
     const mail = email();
     const first = await register(srv.agent(), { email: mail, password: GOOD_PW, fullName: 'Original' });
+    await pool.execute('UPDATE users SET is_verified = 1 WHERE email = ?', [mail]);
     const before = await userRow(mail);
 
     const second = await register(srv.agent(), { email: mail, password: 'Other#Secret2026', fullName: 'Attacker' });
@@ -166,6 +167,42 @@ describe('register', () => {
     const after = await userRow(mail);
     expect(after.password_hash).toBe(before.password_hash);
     expect(after.full_name).toBe('Original');
+  });
+
+  test('duplicate of an UNVERIFIED account -> same 201, a fresh link to the owner; password and name untouched', async () => {
+    const mail = email();
+    const first = await register(srv.agent(), { email: mail, password: GOOD_PW, fullName: 'Original' });
+    // The first link expired (the owner came back after 24 h).
+    await pool.execute(
+      "UPDATE email_tokens t JOIN users u ON u.id = t.user_id SET t.expires_at = NOW() - INTERVAL 1 HOUR WHERE u.email = ?",
+      [mail]
+    );
+    const before = await userRow(mail);
+
+    const second = await register(srv.agent(), { email: mail, password: 'Other#Secret2026', fullName: 'Someone Else' });
+    expect(second.status).toBe(first.status);
+    expect(second.body).toEqual(first.body);
+
+    const mails = await outboxFor(mail);
+    expect(mails).toHaveLength(2);
+    // The stranger's typed name never reaches the owner's inbox.
+    expect(mails[1].body_html).not.toContain('Someone Else');
+    const after = await userRow(mail);
+    expect(after.password_hash).toBe(before.password_hash);
+    expect(after.full_name).toBe('Original');
+    // The new link works, and the account then logs in with the ORIGINAL password only.
+    await status(srv.agent().get('/api/auth/verify').query({ token: tokenFromMail(mails[1]) }), 200);
+    expect((await login(srv.agent(), mail, GOOD_PW)).status).toBe(200);
+    expect((await login(srv.agent(), mail, 'Other#Secret2026')).status).toBe(401);
+  });
+
+  test('a fresh link replaces older unused ones (only the newest link works)', async () => {
+    const mail = email();
+    await register(srv.agent(), { email: mail, password: GOOD_PW, fullName: 'Original' });
+    await register(srv.agent(), { email: mail, password: GOOD_PW, fullName: 'Original' });
+    const [oldMail, newMail] = await outboxFor(mail);
+    await status(srv.agent().get('/api/auth/verify').query({ token: tokenFromMail(oldMail) }), 400);
+    await status(srv.agent().get('/api/auth/verify').query({ token: tokenFromMail(newMail) }), 200);
   });
 
   test('extra fields such as role are ignored (no mass assignment)', async () => {

@@ -61,6 +61,19 @@ describe('logger', () => {
     expect(JSON.parse(row.details)).toEqual({ path: '/api/x' });
   });
 
+  test('userId omitted -> the logged-in user; userId: null -> nobody (not the session user)', async () => {
+    const [r] = await pool.execute(
+      "INSERT INTO users (email, password_hash, full_name) VALUES ('owner.test@kitvault.test', 'x', 'Owner')"
+    );
+    const sessionReq = { ...fakeReq, session: { userId: r.insertId } };
+    await logEvent({ type: 'TEST_OWNER_DEFAULT', req: sessionReq });
+    expect((await lastLog('TEST_OWNER_DEFAULT')).user_id).toBe(r.insertId);
+    // A failed login for an UNKNOWN email typed in a logged-in browser belongs to no account:
+    // filing it under the session user would let detector rule 1 flag the wrong person.
+    await logEvent({ type: 'TEST_OWNER_NONE', req: sessionReq, userId: null });
+    expect((await lastLog('TEST_OWNER_NONE')).user_id).toBeNull();
+  });
+
   test('never stores passwords, tokens, card data or session ids', async () => {
     const secrets = {
       password: 'Hunter#2Secret!',

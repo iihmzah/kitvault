@@ -19,7 +19,10 @@ function hashToken(token) {
 /**
  * Creates an unverified account and emails a verification link.
  * Returns { created: false } for an email that already exists: the caller answers exactly
- * as for a new account and nothing is sent, so registration cannot reveal who has an account.
+ * as for a new account, so registration cannot reveal who has an account. For an existing
+ * UNVERIFIED account a fresh link is mailed to that address (its owner may have missed the
+ * 24 h window); the submitted password and name are ignored, so nobody can take it over.
+ * A verified account gets no email.
  */
 async function register({ email, password, fullName }) {
   // Hash BEFORE checking for duplicates, so both paths spend the same bcrypt time
@@ -39,23 +42,30 @@ async function register({ email, password, fullName }) {
   } catch (err) {
     // The UNIQUE email index decides (race-safe: two parallel sign-ups cannot both win).
     // A duplicate is not an error for the caller: same answer, no email (no enumeration).
-    if (err.code === 'ER_DUP_ENTRY') return { created: false };
-    throw err;
+    if (err.code !== 'ER_DUP_ENTRY') throw err;
+    const resent = await withTransaction((conn) => userRepo.replaceVerifyToken(conn, email, hashToken(rawToken)));
+    if (resent) await sendVerifyMail(email, rawToken);
+    return { created: false };
   }
 
+  await sendVerifyMail(email, rawToken, fullName);
+  return { created: true, userId };
+}
+
+async function sendVerifyMail(email, rawToken, fullName) {
   // The raw token exists only in this email; the database keeps only its hash.
   const link = `${config.appUrl}/verify-email?token=${rawToken}`;
   await mailer.send({
     to: email,
     subject: 'Verify your KitVault account',
-    // The name is HTML-escaped: user input must not inject markup into the email.
+    // The name is HTML-escaped: user input must not inject markup into the email. A resend
+    // uses no name at all: the name in a repeated sign-up was typed by an unknown person.
     html:
-      `<p>Hi ${mailer.escapeHtml(fullName)},</p>` +
+      (fullName ? `<p>Hi ${mailer.escapeHtml(fullName)},</p>` : '<p>Hi,</p>') +
       `<p>Confirm your email to activate your KitVault account:</p>` +
       `<p><a href="${link}">${link}</a></p>` +
       '<p>This link expires in 24 hours and can be used once.</p>',
   });
-  return { created: true, userId };
 }
 
 /** Verifies an email with the raw token from the link. Returns the user id or null. */

@@ -12,7 +12,7 @@ Payments are **simulated**. No real card is ever charged, and only test cards ar
 
 | Software | Version | Notes |
 |---|---|---|
-| Node.js | 22 LTS recommended (20.19 or newer) | https://nodejs.org: the installer includes npm. Check with `node -v`. |
+| Node.js | 22 LTS or newer | https://nodejs.org: the installer includes npm. Check with `node -v`. Node 20 is not supported (helmet 9 needs 22). |
 | XAMPP | any version with MariaDB 10.4+ | Only **MySQL** is needed. MySQL 8 also works. |
 | Git | optional | only to clone; the zip works without it |
 
@@ -62,7 +62,8 @@ Open **https://localhost:8443**. `http://localhost:8080` redirects there.
 npm run dev            # API on https://localhost:8443, client on https://localhost:5173
 ```
 
-Open **https://localhost:5173**. Ctrl+C stops both.
+Open **https://localhost:5173**. Ctrl+C stops both. In this mode, links in emails (e.g. verification)
+point at port 5173, where the pages are.
 
 ## 4. Test accounts and test cards
 
@@ -72,7 +73,9 @@ Open **https://localhost:5173**. Ctrl+C stops both.
 | Customer | `user@kitvault.test` | `Retro#Jersey2017` |
 
 New accounts must verify their email. Mail is not really sent: it is stored in the database.
-Log in as admin and open **Admin → Mail outbox** to find the verification link.
+Log in as admin and open **Admin → Mail outbox** to find the verification link. The link is
+valid for 24 hours. To get a new one, register again with the same email: the existing,
+unverified account gets a fresh link, and its password stays unchanged.
 
 | Card number | Result |
 |---|---|
@@ -175,7 +178,20 @@ npm run package -- "Student Name" 20231234     # -> dist/StudentName-20231234-Ph
 The zip never contains `.env`, `certs/`, `node_modules/` or uploaded images: the script refuses
 to run if any of them were committed. Whoever unzips it follows sections 1–3.
 
-## 11. Known limitations
+## 11. Known limitations and accepted risks
+
+- **Lockout can be abused:** anyone who knows an email address can keep that account locked
+  by sending 5 wrong passwords every 15 minutes. The lock also shows that the address has an
+  account (423 instead of 401). This trade-off is accepted because it stops password guessing.
+  A real store would add a CAPTCHA or an unlock email.
+- **Re-authentication:** wrong current passwords on the password-change form are limited only
+  by the global API limit. The user must already be logged in.
+- **Rate-limit log rows:** every rejected request (429) writes one log row, so a flood still
+  costs one database insert per request.
+- **Replaced product images:** when an image is replaced, the old file stays on disk.
+- **HSTS on localhost:** with a trusted (mkcert) certificate, Chrome and Edge remember HTTPS
+  for `localhost` for a year, so `http://localhost/phpmyadmin` (XAMPP) is forced to HTTPS. Use
+  `http://127.0.0.1/phpmyadmin` instead, or delete `localhost` at `chrome://net-internals/#hsts`.
 
 - Rate-limit counters are kept in memory, so they reset on restart. More than one server
   would need a shared store (e.g. Redis).

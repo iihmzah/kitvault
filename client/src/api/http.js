@@ -70,6 +70,13 @@ async function request(method, path, body, isRetry = false) {
     csrfToken = null;
     return request(method, path, body, true);
   }
+  // 401 = the server has no (valid) session for us any more: idle timeout, 8 h limit,
+  // deactivation or a password change elsewhere. Tell the app so it stops showing a logged-in
+  // user. Login (wrong password) and /me (the check itself) answer 401 by design.
+  if (res.status === 401 && unauthorizedHandler && path !== '/api/auth/login' && path !== '/api/auth/me') {
+    csrfToken = null;
+    unauthorizedHandler();
+  }
   if (!res.ok) {
     const generic = !data || !data.error || data.error === 'Bad request';
     const message = res.status === 423 || res.status === 429 || generic ? STATUS_MESSAGES[res.status] || 'Request failed.' : data.error;
@@ -77,6 +84,12 @@ async function request(method, path, body, isRetry = false) {
   }
   if (data && typeof data.csrfToken === 'string') csrfToken = data.csrfToken;
   return data;
+}
+
+let unauthorizedHandler = null;
+/** AuthContext registers what to do when the server says the session has ended. */
+export function onUnauthorized(fn) {
+  unauthorizedHandler = fn;
 }
 
 export const http = {

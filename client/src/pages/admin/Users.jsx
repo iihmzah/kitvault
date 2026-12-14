@@ -10,11 +10,13 @@ export default function Users() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const flagged = params.get('flagged') === '1';
+  const page = Number(params.get('page') || 1);
   const [data, setData] = useState(null);
 
   const load = useCallback(() => {
-    http.get(`/api/admin/users?limit=100${flagged ? '&flagged=1' : ''}`).then(setData).catch(() => setData({ items: [] }));
-  }, [flagged]);
+    http.get(`/api/admin/users?limit=50&page=${page}${flagged ? '&flagged=1' : ''}`).then(setData).catch(() => setData({ items: [] }));
+  }, [flagged, page]);
+  const goTo = (n) => setParams({ ...(flagged ? { flagged: '1' } : {}), ...(n > 1 ? { page: String(n) } : {}) });
   useEffect(load, [load]);
 
   async function change(u, body, done) {
@@ -68,6 +70,13 @@ export default function Users() {
               ))}
             </tbody>
           </table>
+          {data.pages > 1 && (
+            <nav className="pager" aria-label="Pages">
+              <button type="button" className="btn btn--small" disabled={page <= 1} onClick={() => goTo(page - 1)}>Previous</button>
+              <span>Page {data.page} of {data.pages}</span>
+              <button type="button" className="btn btn--small" disabled={page >= data.pages} onClick={() => goTo(page + 1)}>Next</button>
+            </nav>
+          )}
         </div>
       )}
     </>

@@ -42,6 +42,22 @@ async function insertUser(conn, { email, passwordHash, fullName }) {
 }
 
 /** Stores the SHA-256 of a verification token (never the token itself) with a 24 h expiry. */
+/**
+ * Fresh verification link for an account that is STILL unverified. Older unused links are
+ * retired first, so only the newest one works. Returns false (nothing written) if the account
+ * is verified - the WHERE re-checks it under a row lock, so a concurrent verify cannot race it.
+ */
+async function replaceVerifyToken(conn, email, tokenHash) {
+  const [rows] = await conn.execute('SELECT id FROM users WHERE email = ? AND is_verified = 0 FOR UPDATE', [email]);
+  if (!rows[0]) return false;
+  await conn.execute(
+    "UPDATE email_tokens SET used_at = NOW() WHERE user_id = ? AND purpose = 'verify' AND used_at IS NULL",
+    [rows[0].id]
+  );
+  await insertVerifyToken(conn, rows[0].id, tokenHash);
+  return true;
+}
+
 async function insertVerifyToken(conn, userId, tokenHash) {
   await conn.execute(
     `INSERT INTO email_tokens (user_id, token_hash, purpose, expires_at)
@@ -205,6 +221,7 @@ async function deleteAllSessions(userId) {
 }
 
 module.exports = {
+  replaceVerifyToken,
   findByEmail,
   findPublicById,
   insertUser,

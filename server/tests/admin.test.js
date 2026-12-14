@@ -159,6 +159,74 @@ describe('products', () => {
     expect(log.details.after).toMatchObject({ name: 'Edited', price: '90.50' });
   });
 
+  describe('saving a product never brings back stock sold since the form was opened', () => {
+    async function lastPiece(slug) {
+      const { body: p } = await admin.post('/api/admin/products')
+        .send(productBody({ name: slug, slug, variants: [{ size: 'M', stock: 1 }, { size: 'L', stock: 4 }] }))
+        .expect(201);
+      // The admin form loads the product now and sees M = 1.
+      return p;
+    }
+    // A customer buys the last M while the form is still open.
+    const sellLastM = (id) => pool.execute("UPDATE product_variants SET stock = 0 WHERE product_id = ? AND size = 'M'", [id]);
+    const stockOf = async (id) => {
+      const [rows] = await pool.execute('SELECT size, stock FROM product_variants WHERE product_id = ? ORDER BY size', [id]);
+      return Object.fromEntries(rows.map((r) => [r.size, r.stock]));
+    };
+
+    test('an untouched size keeps its live stock (price fix after a sale)', async () => {
+      const p = await lastPiece('race-untouched');
+      await sellLastM(p.id);
+      await admin.put(`/api/admin/products/${p.id}`)
+        .send(productBody({ name: 'race-untouched', slug: 'race-untouched', price: '70.00',
+          variants: [{ size: 'M', stock: 1, loadedStock: 1 }, { size: 'L', stock: 4, loadedStock: 4 }] }))
+        .expect(200);
+      expect(await stockOf(p.id)).toEqual({ M: 0, L: 4 });
+    });
+
+    test('a changed size whose stock moved meanwhile -> 409 and nothing saved', async () => {
+      const p = await lastPiece('race-changed');
+      await sellLastM(p.id);
+      const res = await admin.put(`/api/admin/products/${p.id}`)
+        .send(productBody({ name: 'race-changed', slug: 'race-changed', price: '70.00',
+          variants: [{ size: 'M', stock: 3, loadedStock: 1 }, { size: 'L', stock: 4, loadedStock: 4 }] }))
+        .expect(409);
+      expect(res.body.error).toMatch(/stock.*changed/i);
+      expect(await stockOf(p.id)).toEqual({ M: 0, L: 4 });
+      const [[row]] = await pool.execute('SELECT price FROM products WHERE id = ?', [p.id]);
+      expect(row.price).toBe('85.00');
+    });
+
+    test('replaceVariants locks the sizes: a sale must wait until the admin save commits', async () => {
+      const productRepo = require('../src/repositories/productRepo');
+      const p = await lastPiece('race-lock');
+      const holder = await pool.getConnection();
+      const sale = await pool.getConnection();
+      try {
+        await sellLastM(p.id);
+        await holder.beginTransaction();
+        // An admin save in progress. M is untouched in the form, so it is only READ and skipped,
+        // never written: only SELECT ... FOR UPDATE keeps it locked until the save commits.
+        await productRepo.replaceVariants(holder, p.id, [{ size: 'M', stock: 1, loadedStock: 1 }, { size: 'L', stock: 4, loadedStock: 4 }]);
+        await sale.query('SET SESSION innodb_lock_wait_timeout = 1');
+        await expect(sale.execute("UPDATE product_variants SET stock = 2 WHERE product_id = ? AND size = 'M'", [p.id]))
+          .rejects.toMatchObject({ code: 'ER_LOCK_WAIT_TIMEOUT' });
+      } finally {
+        await holder.rollback();
+        holder.release();
+        sale.release();
+      }
+    });
+
+    test('a changed size whose stock did not move is saved', async () => {
+      const p = await lastPiece('race-free');
+      await admin.put(`/api/admin/products/${p.id}`)
+        .send(productBody({ name: 'race-free', slug: 'race-free', variants: [{ size: 'M', stock: 6, loadedStock: 1 }, { size: 'L', stock: 4, loadedStock: 4 }] }))
+        .expect(200);
+      expect(await stockOf(p.id)).toEqual({ M: 6, L: 4 });
+    });
+  });
+
   test('admin list includes inactive products; unknown id -> 404', async () => {
     await admin.post('/api/admin/products').send(productBody({ name: 'Listed', slug: 'listed' })).expect(201);
     const res = await admin.get('/api/admin/products').expect(200);

@@ -39,11 +39,16 @@ adds it to Windows' trusted store, so browsers trust certificates it signs on th
    ```
    mkcert -install
    ```
-3. From the project root, create the certificate where the server looks for it:
+3. From the project root, create the folder, then the certificate where the server looks for it:
    ```
+   mkdir certs
    mkcert -key-file certs/key.pem -cert-file certs/cert.pem localhost 127.0.0.1 ::1
    ```
 4. Restart the server. Firefox uses its own store: close and reopen it after `mkcert -install`.
+
+With a trusted certificate, the browser keeps the server's HSTS setting for `localhost`, so plain
+`http://localhost/...` (for example XAMPP's phpMyAdmin) is upgraded to HTTPS for a year.
+Open phpMyAdmin as `http://127.0.0.1/phpmyadmin`, or remove `localhost` at `chrome://net-internals/#hsts`.
 
 The mkcert CA key (`mkcert -CAROOT` shows where) can sign certificates your browser trusts.
 Never share it. Run `mkcert -uninstall` when you no longer need it.

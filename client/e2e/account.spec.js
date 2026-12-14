@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginViaForm, watchConsole } from './helpers.js';
+import { USER, loginViaForm, watchConsole } from './helpers.js';
 import { query } from './db.js';
 
 const FAN = { name: 'Lina Haddad', email: 'lina.fan@kitvault.test', password: 'Matchday#Scarf2026', newPassword: 'Golden#Boot1998x' };
@@ -149,4 +149,15 @@ test('login ignores an external ?next= (no open redirect)', async ({ page }) => 
   await page.getByLabel('Password', { exact: true }).fill('Retro#Jersey2017');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/^https:\/\/localhost:5174\/$/);
+});
+
+test('an ended session is noticed: the next API call sends the user to log in, not a blank page', async ({ page }) => {
+  await loginViaForm(page, USER);
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  // The server ends the session (idle timeout, deactivation or a password change elsewhere).
+  await query("DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.userId') = (SELECT id FROM users WHERE email = ?)", [USER.email]);
+  // Client-side navigation: the page is not reloaded, so only the 401 can tell the app.
+  await page.getByRole('link', { name: 'Orders' }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Forders/);
+  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
 });

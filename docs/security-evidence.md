@@ -27,7 +27,7 @@ with a search and pointed at in the report and the demo.
 | Info disclosure | DB leak exposes PII / payment data | AES-256-GCM `v1:` fields (phone, address, card last4, cardholder); bcrypt; no PAN / CVV / expiry anywhere | checkout › "personal and card data is encrypted at rest (v1:)"; checkout › "scan of every table (encrypted fields decrypted) after approved, declined, invalid and rejected chec[kouts]"; profile › "Arabic name and address round-trip; phone and address are ciphertext in the DB"; unit › "tampering with one character of the ciphertext throws" | – |
 | Info disclosure | XSS | React escaping; `react/no-danger` lint error; strict CSP; outbox shows mail as text | app › "responses carry the exact CSP, DENY framing, HSTS and nosniff, and no X-Powered-By"; profile › "<script> in fullName is stored and returned as literal text (no 500)"; e2e account › journey step "profile update round-trips Arabic text; <script> stays text"; e2e admin › "outbox shows hostile email HTML as inert text"; e2e-prod › "production build: … no CSP violations" | 2 |
 | Info disclosure | IDOR | `WHERE user_id = ?` in every cart / order query | checkout › "user B cannot read A's order -> 404; malformed number -> 400"; cart › "Bob cannot PATCH or DELETE Alice's item: 404 and the item is unchanged"; cart › "a cart line can never be created for another user via the body" | 4 |
-| Info disclosure | Account enumeration | generic errors; bcrypt against a dummy hash | auth › "wrong password and unknown email return the identical generic 401"; auth › "unknown email still pays the bcrypt cost (timing does not reveal accounts)"; auth › "duplicate email -> same 201 message, nothing sent, existing account untouched" | 1 |
+| Info disclosure | Account enumeration | generic errors; bcrypt against a dummy hash | auth › "wrong password and unknown email return the identical generic 401"; auth › "unknown email still pays the bcrypt cost (timing does not reveal accounts)"; auth › "duplicate of a VERIFIED account -> same 201 message, nothing sent, account untouched" | 1 |
 | DoS | Floods, huge bodies | global limit 300 / 15 min; register limit 5 / h; 100 kb JSON limit; 2 MB upload limit | app › "a 200kb JSON body is rejected with 413"; auth › "register limit: 5 per hour per IP, the 6th -> 429"; middleware › "login: 5 FAILED attempts per IP+email per 15 min, then 429 and RATE_LIMITED log"; admin › "3 MB file -> 413"; db › "global rate limit defaults to the spec value 300 and can be raised by env" | 7 |
 | Elevation | User calls the admin API | `requireRole('admin')` on the whole admin router; ACCESS_DENIED log; detector rule 4 | admin › "normal user -> 403 on every admin route, each logged as ACCESS_DENIED"; admin › "guest -> 401 on every admin route"; admin › "detector rule 4: 3 denied admin requests in 10 minutes flag the user (one alert)"; e2e admin › "a normal user cannot reach the admin console (UI redirect + server 403 logged)" | 5 |
 | Elevation | Malicious file upload | magic-byte check, 2 MB, random name, nosniff (`middleware/upload.js`) | admin › "PHP code renamed .png -> 400 (magic bytes, not the extension)"; admin › "real PNG -> 200, stored under a random name, served with nosniff"; e2e admin journey step "add a product … upload its image" | – |
@@ -43,11 +43,15 @@ with a search and pointed at in the report and the demo.
 | §7.3 Password change ends other sessions | profile › "success: other sessions die, this one continues on a new id, PASSWORD_CHANGED logged, new password w[orks]"; e2e account journey (second browser logged out) |
 | §7.3 Logout destroys the server session | auth › "logout -> 204, session row deleted, cookie cleared, /me -> 401, LOGOUT logged" |
 | §7.4 HTTP → HTTPS, no open redirect | middleware › "HTTP app 301-redirects to the HTTPS origin, keeping path and query"; middleware › "the redirect ignores the Host header (no open redirect)"; middleware › "a protocol-relative path cannot redirect off-site" |
-| §7.4 Login `?next=` cannot leave the site | e2e account › "login ignores an external ?next= (no open redirect)" |
+| §7.5 / OWASP A01 Open redirect: login `?next=` cannot leave the site | e2e account › "login ignores an external ?next= (no open redirect)" |
 | §7.5 Validation failures logged | app › "invalid input returns 400 with field errors and a VALIDATION_REJECTED log" |
 | §7.8 Simulated payment: test cards only | checkout › paymentSimulator tests (e.g. "4242... approved, returns brand, last4 and a random sim_ token only") |
 | §7.8 Declined payment leaves nothing behind | checkout › "declined card -> 402, nothing written (stock, cart, orders unchanged), PAYMENT_DECLINED logged" |
 | §7.10 Detector rules 1–4 | auth › "rule 1: 5 failed logins for one account flag it, SUSPICIOUS_FLAGGED critical"; auth › rule 2 tests; checkout › "detector rule 3: 3 declines within 10 minutes flag the user (critical alert)"; admin › "detector rule 4: …" |
+| §7.1 / §7.8 Admin save cannot resurrect stock sold meanwhile | admin › "an untouched size keeps its live stock (price fix after a sale)"; admin › "a changed size whose stock moved meanwhile -> 409 and nothing saved"; admin › "replaceVariants locks the sizes: a sale must wait until the admin save commits" |
+| §7.2 Expired verification link can be renewed without enumeration or takeover | auth › "duplicate of an UNVERIFIED account -> same 201, a fresh link to the owner; password and name untouched"; auth › "a fresh link replaces older unused ones (only the newest link works)" |
+| §7.10 Events are filed under the right account | middleware › "userId omitted -> the logged-in user; userId: null -> nobody (not the session user)" |
+| §7.3 An ended session is noticed by the client | e2e account › "an ended session is noticed: the next API call sends the user to log in, not a blank page" |
 | §7.10 Logging never breaks a request | middleware › "a failing detector rule does not break logging" |
 | §7.11 Secrets checked at start-up | db › "config rejects short key"; db › "config rejects short session secret"; db › "config refuses to run tests against the main database" |
 | Production serving: no secrets, no traversal | production › "dotfiles and path traversal are refused"; production › "unknown /api and /uploads paths stay JSON 404s, never the HTML page" |
@@ -56,8 +60,18 @@ with a search and pointed at in the report and the demo.
 
 ## 3. Mutation testing
 
-The key controls were also checked by **mutation testing**: each control was broken on purpose
-(for example, removing `WHERE user_id = ?`, using the client's price, dropping `FOR UPDATE`,
-allowing any sort column). Each change was confirmed to make at least one test fail, then the
-code was restored. The results per task are in the builder notes. In summary, every mutation of
-a security control was caught, after missing tests were added for the few that first survived.
+The key controls were also checked by **mutation testing**. Each control was broken on purpose,
+the tests were run to confirm at least one fails, and the code was restored. When a mutation
+survived, that showed a missing test, which was added. Every mutation in this table is caught:
+
+| Area | Controls broken on purpose | Caught |
+|---|---|---|
+| Product catalogue | sort allow-list removed; LIKE escaping removed; inactive products shown; repo sort fallback | 14 / 14 |
+| Cart | `WHERE user_id = ?` removed (each repository function); client price used; stock / max-10 checks | 19 / 19 |
+| Checkout | `FOR UPDATE` removed; lock order; guarded stock decrement; decline rollback; card data stored; prices from body | 22 / 22 |
+| Profile / password | current-password check; session regenerate; other sessions kept; mass assignment | 9 / 9 |
+| Admin | role check; self-deactivation; magic bytes; upload size; ACCESS_DENIED log; detector rule 4 threshold | 22 / 22 |
+| Login limiter | successful logins counted again; failures skipped instead | 2 / 2 |
+| Production / packaging | SPA fallback catching `/api`; dotfiles served; deny-list rules (.env, certs, keys, uploads); zip name check | 8 / 8 |
+| Review fixes | stock overwrite on admin save (incl. `FOR UPDATE`); resend of verification link; log attribution | 11 / 11 |
+

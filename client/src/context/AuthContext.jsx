@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { http, setCsrfToken } from '../api/http.js';
+import { http, onUnauthorized, setCsrfToken } from '../api/http.js';
 
 const AuthContext = createContext(null);
 
@@ -22,6 +22,12 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // The session ended on the server: forget the user, so protected pages send them to log in.
+  useEffect(() => {
+    onUnauthorized(() => setUser(null));
+    return () => onUnauthorized(null);
+  }, []);
 
   const login = useCallback(async (email, password) => {
     // The response carries a new CSRF token for the regenerated session (http.js stores it).

@@ -38,14 +38,17 @@ function redact(value, depth = 0) {
  * Records one security event, then hands it to the detector.
  * Never throws: a logging failure must not turn into a failed (or bypassed) request.
  */
-async function logEvent({ type, severity = 'info', req = null, userId = null, adminId = null, details = {}, ip: ipOverride = null }) {
+async function logEvent({ type, severity = 'info', req = null, userId = undefined, adminId = null, details = {}, ip: ipOverride = null }) {
   // req.ip is the socket address: "trust proxy" is off, so a client cannot fake its IP
   // with an X-Forwarded-For header and hide from the logs or the per-IP detector rules.
   // ipOverride lets the detector record an alert against the attacking IP (no req there).
   const rawIp = ipOverride || (req && req.ip) || null;
   const ip = rawIp ? String(rawIp).slice(0, 45) : null;
   const userAgent = req && typeof req.get === 'function' ? (req.get('user-agent') || '').slice(0, 255) || null : null;
-  const uid = userId ?? (req && req.session && req.session.userId) ?? null;
+  // userId omitted -> the logged-in user (e.g. CSRF_REJECTED). userId: null -> deliberately nobody:
+  // a failed login for an unknown email must not be filed under whoever is logged in on that
+  // browser, or detector rule 1 would flag the wrong account.
+  const uid = userId === undefined ? (req && req.session && req.session.userId) ?? null : userId;
   const safeDetails = redact(details || {});
 
   const evt = { type, severity, userId: uid, adminId, ip, userAgent, details: safeDetails };

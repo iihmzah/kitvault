@@ -31,7 +31,8 @@ export default function ProductForm() {
         name: p.name, slug: p.slug, sport: p.sport, category: p.category, club: p.club || '', league: p.league || '',
         season: p.season || '', era: p.era, kitType: p.kitType, description: p.description || '',
         price: p.price.replace(/0$/, ''), isActive: p.isActive,
-        variants: p.variants.map((v) => ({ size: v.size, stock: v.stock })),
+        // loadedStock lets the server spot a sale made while this form is open (no resurrected stock).
+        variants: p.variants.map((v) => ({ size: v.size, stock: v.stock, loadedStock: v.stock })),
       });
     }).catch(() => live && setForm(false));
     return () => {
@@ -53,13 +54,15 @@ export default function ProductForm() {
     const body = {
       ...form,
       slug: form.slug || undefined,
-      variants: form.variants.map((v) => ({ size: v.size, stock: Number(v.stock) })),
+      variants: form.variants.map((v) => ({ size: v.size, stock: Number(v.stock), ...(v.loadedStock !== undefined ? { loadedStock: v.loadedStock } : {}) })),
     };
     try {
       const saved = isNew ? await http.post('/api/admin/products', body) : await http.put(`/api/admin/products/${id}`, body);
       toast.show(isNew ? `Product added: ${saved.name}` : `Product saved: ${saved.name}`, 'success');
       // After creating, continue on the edit page so an image can be uploaded.
       if (isNew) navigate(`/admin/products/${saved.id}`, { replace: true });
+      // Show the stock as saved (untouched sizes keep their live value) and compare against it next time.
+      else setForm((f) => ({ ...f, variants: saved.variants.map((v) => ({ size: v.size, stock: v.stock, loadedStock: v.stock })) }));
     } catch (err) {
       setErrors({ ...err.fields, form: err.message });
     } finally {
